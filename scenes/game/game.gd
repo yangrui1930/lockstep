@@ -12,6 +12,7 @@ const LevelLibrary = preload("res://scripts/core/level_library.gd")
 const BoardView = preload("res://scenes/game/board_view.gd")
 const PieceView = preload("res://scenes/game/piece_view.gd")
 const Palette = preload("res://scenes/game/palette.gd")
+const BACKGROUND_SHADER = preload("res://scenes/shared/background.gdshader")
 
 const MOVE_ACTIONS: Array[StringName] = [&"move_up", &"move_right", &"move_down", &"move_left"]
 const HUD_TOP := 104.0
@@ -36,6 +37,8 @@ const MAX_TILE := 76.0
 
 ## Global level index to play; -1 means Progress.current_level.
 var level_index: int = -1
+## Set before adding the scene to play a level that is not in the library
+## (tests do this); wins are then not recorded and there is no "next level".
 var level: Level
 var session: PuzzleSession
 var won: bool = false
@@ -62,11 +65,15 @@ var _win_detail: Label
 
 
 func _ready() -> void:
-	if level_index < 0:
-		level_index = Progress.current_level
-	level_index = clampi(level_index, 0, LevelLibrary.count() - 1)
-	level = LevelLibrary.get_level(level_index)
+	if level == null:
+		if level_index < 0:
+			level_index = Progress.current_level
+		level_index = clampi(level_index, 0, LevelLibrary.count() - 1)
+		level = LevelLibrary.get_level(level_index)
+	else:
+		level_index = -1
 	session = PuzzleSession.new(level)
+	Audio.play_music()
 	_build()
 	get_viewport().size_changed.connect(_layout)
 	_layout()
@@ -80,6 +87,10 @@ func _build() -> void:
 	var bg_rect := ColorRect.new()
 	bg_rect.color = Palette.BACKGROUND
 	bg_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bg_material := ShaderMaterial.new()
+	bg_material.shader = BACKGROUND_SHADER
+	bg_rect.material = bg_material
 	bg.add_child(bg_rect)
 
 	_world = Node2D.new()
@@ -481,7 +492,8 @@ func _layout_win_panel() -> void:
 func _on_won() -> void:
 	won = true
 	_held = &""
-	Progress.record_win(level_index, session.moves)
+	if level_index >= 0:
+		Progress.record_win(level_index, session.moves)
 	Audio.play("win")
 	_celebrate()
 	_refresh()
@@ -489,7 +501,7 @@ func _on_won() -> void:
 
 
 func _next_level() -> void:
-	if level_index + 1 >= LevelLibrary.count():
+	if level_index < 0 or level_index + 1 >= LevelLibrary.count():
 		_exit_to_menu()
 		return
 	Progress.current_level = level_index + 1
@@ -497,4 +509,5 @@ func _next_level() -> void:
 
 
 func _exit_to_menu() -> void:
+	Audio.play("ui_back")
 	get_tree().change_scene_to_file("res://scenes/main/main.tscn")

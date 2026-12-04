@@ -6,6 +6,7 @@
 #   4. run the unit tests
 #   5. verify every level: solvable, par up to date, new mechanics necessary
 #   6. replay every level's solution through the real game scene
+#   7. feel checks in the real game scene (tests/feel_checks.gd)
 # Any error output fails the check.
 set -euo pipefail
 source "$(dirname "$0")/_godot.sh"
@@ -54,3 +55,6 @@ run_gate "level verification" --path "$PROJECT_ROOT" -s res://tests/verify_level
 
 echo "== replay: every solution through the game scene"
 run_gate "replay" --fixed-fps 60 --path "$PROJECT_ROOT" -s res://tests/replay_levels.gd
+
+echo "== feel: tween, bounce, nudge, instant undo, particles, shake, a sound per action"
+run_gate "feel checks" --fixed-fps 60 --path "$PROJECT_ROOT" -s res://tests/feel_checks.gd

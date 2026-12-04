@@ -115,27 +115,54 @@ func _is_wall(x: int, y: int) -> bool:
 ## playfield (floor-like cells). Edges facing the outside or void stay dark, so
 ## the outer frame reads as the rim of the floor instead of a heavy slab.
 func _draw_walls(w: float) -> void:
-	var segments := PackedVector2Array()
+	# Walls are not filled: the animated background shows through, so the board
+	# reads as a lit floor with neon edges. Outline only the wall edges that face open cells. Edges are collected per
+	# (side, line) and merged into continuous runs: drawing one short segment per
+	# cell made the translucent glow overlap at every seam (visible ticks).
+	var runs: Dictionary = {}  # Vector2i(side, line) -> Array[int] of positions
 	for i in level.cell_count():
 		if level.tiles[i] != Level.Tile.WALL:
 			continue
 		var p: Vector2i = level.pos_of(i)
-		var r := _cell_rect(i)
-		draw_rect(r, Palette.WALL_FILL)
-		var inset: float = w * 0.5
-		if _is_open(p.x, p.y - 1):
-			segments.append_array([Vector2(r.position.x - inset, r.position.y + inset), Vector2(r.end.x + inset, r.position.y + inset)])
-		if _is_open(p.x, p.y + 1):
-			segments.append_array([Vector2(r.position.x - inset, r.end.y - inset), Vector2(r.end.x + inset, r.end.y - inset)])
-		if _is_open(p.x - 1, p.y):
-			segments.append_array([Vector2(r.position.x + inset, r.position.y - inset), Vector2(r.position.x + inset, r.end.y + inset)])
-		if _is_open(p.x + 1, p.y):
-			segments.append_array([Vector2(r.end.x - inset, r.position.y - inset), Vector2(r.end.x - inset, r.end.y + inset)])
+		var open := [_is_open(p.x, p.y - 1), _is_open(p.x, p.y + 1), _is_open(p.x - 1, p.y), _is_open(p.x + 1, p.y)]
+		for side in 4:
+			if open[side]:
+				var key := Vector2i(side, p.y if side < 2 else p.x)
+				if not runs.has(key):
+					runs[key] = []
+				runs[key].append(p.x if side < 2 else p.y)
+	var segments := PackedVector2Array()
+	var inset: float = w * 0.5
+	for key: Vector2i in runs:
+		var list: Array = runs[key]
+		list.sort()
+		var run_start: int = list[0]
+		for k in list.size():
+			var last: bool = k == list.size() - 1
+			if not last and list[k + 1] == list[k] + 1:
+				continue
+			segments.append_array(_edge_run(key.x, key.y, run_start, list[k], inset))
+			if not last:
+				run_start = list[k + 1]
 	if segments.is_empty():
 		return
 	draw_multiline(segments, Color(Palette.WALL_LINE, 0.10), w * 5.0)
 	draw_multiline(segments, Color(Palette.WALL_LINE, 0.25), w * 2.4)
 	draw_multiline(segments, Palette.WALL_LINE, w)
+
+
+## One outline segment along `side` (0 top, 1 bottom, 2 left, 3 right) of the wall
+## cells on row/column `line`, covering positions first..last.
+func _edge_run(side: int, line: int, first: int, last: int, inset: float) -> PackedVector2Array:
+	if side < 2:
+		var r0 := _cell_rect(line * level.width + first)
+		var r1 := _cell_rect(line * level.width + last)
+		var y: float = r0.position.y + inset if side == 0 else r0.end.y - inset
+		return PackedVector2Array([Vector2(r0.position.x - inset, y), Vector2(r1.end.x + inset, y)])
+	var c0 := _cell_rect(first * level.width + line)
+	var c1 := _cell_rect(last * level.width + line)
+	var x: float = c0.position.x + inset if side == 2 else c0.end.x - inset
+	return PackedVector2Array([Vector2(x, c0.position.y - inset), Vector2(x, c1.end.y + inset)])
 
 
 ## True for in-board cells a piece could stand on (not wall, not void).
