@@ -3,6 +3,7 @@ extends Node
 ## Pass these after `--` (tools/run.sh and tools/screenshot.sh do that for you):
 ##   --scene=res://path/to/scene.tscn   start from this scene instead of the main scene
 ##   --level=1-3                        start playing this level (by id)
+##   --solve / --pause                  with --level: play the solution / open the pause menu
 ##   --screenshot=/abs/path.png         save one screenshot, then quit
 ##   --screenshot-delay=N               frames to wait before the screenshot (default 10)
 ##   --shoot-levels=/abs/dir            screenshot every level (or --only=2-) into dir, then quit
@@ -11,6 +12,7 @@ extends Node
 
 const CliArgs = preload("res://scripts/core/cli_args.gd")
 const LevelLibrary = preload("res://scripts/core/level_library.gd")
+const Solver = preload("res://scripts/core/solver.gd")
 const GAME_SCENE := "res://scenes/game/game.tscn"
 
 
@@ -28,6 +30,8 @@ func _ready() -> void:
 		# overwrite current_level with the save's "continue" level.
 		(func() -> void: Progress.current_level = index).call_deferred()
 		_start_from_scene(GAME_SCENE)
+	if args.has("solve") or args.has("pause"):
+		_drive_game(args.has("solve"), args.has("pause"))
 	if args.has("screenshot"):
 		_screenshot_and_quit(args["screenshot"], int(args.get("screenshot-delay", "10")))
 	elif args.has("shoot-levels"):
@@ -85,3 +89,20 @@ func _shoot_levels(dir: String, only: String, delay_frames: int) -> void:
 		get_viewport().get_texture().get_image().save_png(path)
 		print(path)
 	get_tree().quit()
+
+
+## --solve plays the level's optimal solution (to look at the win screen);
+## --pause opens the pause overlay.
+func _drive_game(solve: bool, pause: bool) -> void:
+	for i in 3:
+		await get_tree().process_frame
+	var game: Node = get_tree().current_scene
+	if game == null or not game.has_method("is_animating"):
+		push_error("DevTools: --solve/--pause need the game scene (use --level=<id>)")
+		return
+	if solve:
+		Progress.persist = false  # a scripted win must not land in the player's save
+		for d in Solver.solve(game.level).path:
+			game._do(game.MOVE_ACTIONS[d])
+	if pause:
+		game._set_paused(true)

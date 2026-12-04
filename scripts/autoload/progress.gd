@@ -48,6 +48,13 @@ func record_win(index: int, moves: int) -> bool:
 	return improved
 
 
+## Forgets every solved level (settings are kept).
+func reset_progress() -> void:
+	data.best.clear()
+	current_level = 0
+	save()
+
+
 func save() -> void:
 	if not persist:
 		return

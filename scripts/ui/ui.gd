@@ -49,6 +49,10 @@ static func theme() -> Theme:
 	t.set_color("font_focus_color", "CheckButton", Color.WHITE)
 	t.set_color("font_hover_color", "CheckButton", Color.WHITE)
 	t.set_font_size("font_size", "CheckButton", 22)
+	t.set_icon("checked", "CheckButton", _switch_texture(true))
+	t.set_icon("unchecked", "CheckButton", _switch_texture(false))
+	t.set_icon("checked_disabled", "CheckButton", _switch_texture(true))
+	t.set_icon("unchecked_disabled", "CheckButton", _switch_texture(false))
 	var empty := StyleBoxEmpty.new()
 	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		t.set_stylebox(state, "CheckButton", empty)
@@ -103,6 +107,30 @@ static func _circle_texture(size: int, color: Color) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
+## A pill-shaped on/off switch for CheckButton (the default icons are nearly
+## invisible on the dark background).
+static func _switch_texture(on: bool) -> ImageTexture:
+	var w := 56
+	var h := 30
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var r: float = h * 0.5
+	var track: Color = Color(Palette.PIECE_A, 0.85) if on else Palette.FLOOR_EDGE
+	var rim: Color = Palette.PIECE_A if on else Palette.WALL_LINE
+	var knob_x: float = w - r if on else r
+	for y in h:
+		for x in w:
+			var px := Vector2(x + 0.5, y + 0.5)
+			var cx: float = clampf(px.x, r, w - r)
+			var d: float = px.distance_to(Vector2(cx, r))
+			var a: float = clampf(r - d, 0.0, 1.0)
+			var c: Color = rim if d > r - 2.0 else track
+			var kd: float = px.distance_to(Vector2(knob_x, r))
+			var ka: float = clampf(r - 4.0 - kd, 0.0, 1.0)
+			c = c.lerp(Color.WHITE, ka)
+			img.set_pixel(x, y, Color(c, a))
+	return ImageTexture.create_from_image(img)
+
+
 ## Full-screen dark background with a slow neon grid, added behind a menu.
 static func add_background(parent: Node) -> void:
 	var bg := ColorRect.new()
@@ -127,6 +155,45 @@ static func button(text: String, on_pressed: Callable) -> Button:
 	b.text = text
 	b.pressed.connect(func() -> void:
 		Audio.play("ui_select")
+		on_pressed.call())
+	b.focus_entered.connect(func() -> void: Audio.play("ui_move", -6.0))
+	return b
+
+
+## Screens. Menus and the game switch between these with go().
+const TITLE := "res://scenes/main/main.tscn"
+const LEVELS := "res://scenes/levels/level_select.tscn"
+const SETTINGS := "res://scenes/settings/settings.tscn"
+const CREDITS := "res://scenes/credits/credits.tscn"
+const GAME := "res://scenes/game/game.tscn"
+
+
+static func go(node: Node, path: String) -> void:
+	node.get_tree().change_scene_to_file.call_deferred(path)
+
+
+## Standard menu screen: theme, animated background, fade-in, and a centered
+## VBox the caller fills. Returns the VBox.
+static func screen(root: Control, separation: int = 14) -> VBoxContainer:
+	root.theme = theme()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_background(root)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(center)
+	var box := VBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", separation)
+	center.add_child(box)
+	fade_in(root)
+	return box
+
+
+static func back_button(on_pressed: Callable, text: String = "Back") -> Button:
+	var b := Button.new()
+	b.text = text
+	b.pressed.connect(func() -> void:
+		Audio.play("ui_back")
 		on_pressed.call())
 	b.focus_entered.connect(func() -> void: Audio.play("ui_move", -6.0))
 	return b

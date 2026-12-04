@@ -13,6 +13,7 @@ const BoardView = preload("res://scenes/game/board_view.gd")
 const PieceView = preload("res://scenes/game/piece_view.gd")
 const Palette = preload("res://scenes/game/palette.gd")
 const BACKGROUND_SHADER = preload("res://scenes/shared/background.gdshader")
+const UI = preload("res://scripts/ui/ui.gd")
 
 const MOVE_ACTIONS: Array[StringName] = [&"move_up", &"move_right", &"move_down", &"move_left"]
 const HUD_TOP := 104.0
@@ -62,6 +63,8 @@ var _hint_label: Label
 var _win_panel: PanelContainer
 var _win_title: Label
 var _win_detail: Label
+var _pause_layer: CanvasLayer
+var _pause_resume: Button
 
 
 func _ready() -> void:
@@ -111,9 +114,52 @@ func _build() -> void:
 	_moves_label = _make_label(hud, 26, Palette.TEXT)
 	_moves_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_hint_label = _make_label(hud, 17, Palette.TEXT_DIM)
-	_hint_label.text = "ARROWS / WASD  move both     Z  undo     R  restart     ESC  menu"
+	_hint_label.text = "ARROWS / WASD  move both     Z  undo     R  restart     ESC  pause"
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_build_win_panel(hud)
+	_build_pause()
+
+
+func _build_pause() -> void:
+	_pause_layer = CanvasLayer.new()
+	_pause_layer.layer = 20
+	_pause_layer.visible = false
+	add_child(_pause_layer)
+	var root := Control.new()
+	root.theme = UI.theme()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_pause_layer.add_child(root)
+	var dim := ColorRect.new()
+	dim.color = Color(Palette.BACKGROUND, 0.7)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(center)
+	var panel := PanelContainer.new()
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	box.custom_minimum_size = Vector2(300, 0)
+	panel.add_child(box)
+	var title: Label = UI.label("PAUSED", 36, Palette.TEXT)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(title)
+	_pause_resume = UI.button("Resume", _set_paused.bind(false))
+	box.add_child(_pause_resume)
+	box.add_child(UI.button("Restart level", func() -> void:
+		_set_paused(false)
+		_do(&"restart")))
+	box.add_child(UI.button("Level select", func() -> void: UI.go(self, UI.LEVELS)))
+	box.add_child(UI.back_button(_exit_to_menu, "Main menu"))
+
+
+func _set_paused(on: bool) -> void:
+	_pause_layer.visible = on
+	_held = &""
+	if on:
+		_finish_animations()
+		_pause_resume.grab_focus()
 
 
 func _build_win_panel(hud: CanvasLayer) -> void:
@@ -160,8 +206,8 @@ func _layout() -> void:
 	_piece_b.setup(Palette.PIECE_B, false, _tile, level.mirror)
 	_title_label.position = Vector2(40, 26)
 	_mirror_label.position = Vector2(42, 66)
-	_moves_label.position = Vector2(view.x - 440.0, 30)
-	_moves_label.size = Vector2(400, 40)
+	_moves_label.position = Vector2(view.x - 760.0, 30)
+	_moves_label.size = Vector2(720, 40)
 	_hint_label.position = Vector2(0, view.y - 42.0)
 	_hint_label.size = Vector2(view.x, 30)
 	_win_panel.reset_size()
@@ -173,6 +219,12 @@ func _layout() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.is_echo():
+		return
+	if _pause_layer.visible:
+		if event.is_action_pressed(&"pause") or event.is_action_pressed(&"ui_cancel"):
+			Audio.play("ui_back")
+			_set_paused(false)
+			get_viewport().set_input_as_handled()
 		return
 	for action in MOVE_ACTIONS:
 		if event.is_action_pressed(action):
@@ -189,10 +241,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		_do(&"restart")
 		get_viewport().set_input_as_handled()
 	elif won and event.is_action_pressed(&"ui_accept"):
-		_next_level()
 		get_viewport().set_input_as_handled()
+		_next_level()
 	elif event.is_action_pressed(&"pause"):
-		_exit_to_menu()
+		if won:
+			Audio.play("ui_back")
+			UI.go(self, UI.LEVELS)
+		else:
+			Audio.play("ui_select")
+			_set_paused(true)
 		get_viewport().set_input_as_handled()
 
 
@@ -476,10 +533,10 @@ func _refresh() -> void:
 	if won:
 		if session.moves <= level.par:
 			_win_title.text = "PERFECT"
-			_win_detail.text = "Solved in %d moves, the best possible.\nENTER  next level      Z  undo      ESC  menu" % session.moves
+			_win_detail.text = "Solved in %d moves, the best possible.\nENTER  next level      Z  undo      ESC  levels" % session.moves
 		else:
 			_win_title.text = "SOLVED"
-			_win_detail.text = "%d moves. It can be done in %d.\nENTER  next level      R  try again      ESC  menu" % [session.moves, level.par]
+			_win_detail.text = "%d moves. It can be done in %d.\nENTER  next level      R  try again      ESC  levels" % [session.moves, level.par]
 		_layout_win_panel()
 
 
@@ -501,13 +558,15 @@ func _on_won() -> void:
 
 
 func _next_level() -> void:
-	if level_index < 0 or level_index + 1 >= LevelLibrary.count():
+	if level_index < 0:
 		_exit_to_menu()
 		return
+	if level_index + 1 >= LevelLibrary.count():
+		UI.go(self, UI.CREDITS)  # finished the last level: roll the credits
+		return
 	Progress.current_level = level_index + 1
-	get_tree().reload_current_scene()
+	get_tree().reload_current_scene.call_deferred()
 
 
 func _exit_to_menu() -> void:
-	Audio.play("ui_back")
-	get_tree().change_scene_to_file("res://scenes/main/main.tscn")
+	UI.go(self, UI.TITLE)
