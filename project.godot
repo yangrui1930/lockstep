@@ -20,6 +20,7 @@ config/icon="res://icon.svg"
 
 DevTools="*res://scripts/autoload/dev_tools.gd"
 Progress="*res://scripts/autoload/progress.gd"
+Audio="*res://scripts/autoload/audio.gd"
 
 [display]
 

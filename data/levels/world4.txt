@@ -1,0 +1,69 @@
+; World 4: Swap. Stepping onto a swap tile makes the pieces trade places.
+; Format: docs/design/level-format.md. `par` is written by tools/levels.sh.
+
+level 4-1 Trade Places
+par 5
+#########
+#A.s#B..#
+#b..#.#a#
+#########
+
+level 4-2 Switcheroo
+par 5
+#######
+#.A.b.#
+#B..as#
+#.....#
+#######
+
+level 4-3 Hand Off
+par 5
+#######
+#.....#
+#B.abA#
+#.s..##
+#######
+
+level 4-4 Exchange
+par 6
+#########
+#...#...#
+#..A#.B.#
+#b..#.sa#
+#...#.#.#
+#########
+
+level 4-5 Crossover
+par 7
+#######
+#....b#
+#..a#.#
+#sB.#A#
+#######
+
+level 4-6 Double Back
+par 6
+#########
+#sA.#.#.#
+#b..#B.a#
+#...#...#
+#########
+
+level 4-7 Changeling
+par 9
+########
+#..B...#
+#....a.#
+#...As.#
+#.b#...#
+########
+
+level 4-8 Mirror Swap
+par 7
+mirror
+########
+##...A.#
+#..b...#
+#B.....#
+#....as#
+########

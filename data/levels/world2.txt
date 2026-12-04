@@ -1,0 +1,68 @@
+; World 2: Pressure. Plates hold doors open while a piece stands on them.
+; Format: docs/design/level-format.md. `par` is written by tools/levels.sh.
+
+level 2-1 Hold the Door
+par 7
+#########
+#A..p.a##
+#########
+#B..P..b#
+#########
+
+level 2-2 Doorman
+par 6
+#######
+#..ApB#
+#a...P#
+#...#b#
+#######
+
+level 2-3 Neighbours
+par 5
+###########
+#....#..B.#
+#..A.#....#
+#....#.#p.#
+#a.P.#.bP.#
+###########
+
+level 2-4 Step Through
+par 7
+#########
+#pPa#...#
+#.#.#bB.#
+#A..#...#
+#########
+
+level 2-5 Corner Office
+par 7
+#######
+#...B.#
+#.b.pP#
+#..A#a#
+#######
+
+level 2-6 Lock and Key
+par 6
+#######
+#..p..#
+#A.P#.#
+#a.b#B#
+#######
+
+level 2-7 Back Room
+par 8
+#########
+#..A#...#
+#..a#p#B#
+#...#Pb.#
+#########
+
+level 2-8 Two Keys
+par 9
+########
+#....A.#
+#....#Q#
+#...Bpq#
+#.b..aP#
+########

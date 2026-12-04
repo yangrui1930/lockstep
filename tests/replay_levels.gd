@@ -27,6 +27,7 @@ func _run() -> void:
 	var filter: String = CliArgs.parse(OS.get_cmdline_user_args()).get("filter", "")
 	var catcher := ErrorCatcher.new()
 	OS.add_logger(catcher)
+	root.get_node("Progress").persist = false  # never write the player's save
 	var failed := 0
 	var ran := 0
 	for i in LevelLibrary.count():
@@ -45,6 +46,9 @@ func _run() -> void:
 			for p in problems:
 				print("        " + p)
 	OS.remove_logger(catcher)
+	root.get_node("Audio").stop_all()
+	await process_frame
+	await process_frame
 	print("")
 	print("%d levels replayed, %d failed" % [ran, failed])
 	quit(0 if failed == 0 and ran > 0 else 1)

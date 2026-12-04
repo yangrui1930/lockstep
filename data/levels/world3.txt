@@ -1,0 +1,75 @@
+; World 3: Mirror. The diamond moves left when you press right.
+; Format: docs/design/level-format.md. `par` is written by tools/levels.sh.
+
+level 3-1 Reflection
+par 3
+mirror
+##########
+#a..AB..b#
+#........#
+##########
+
+level 3-2 Opposites
+par 5
+mirror
+#######
+#.....#
+#.b.aB#
+#A....#
+#######
+
+level 3-3 Looking Glass
+par 6
+mirror
+#########
+#.A.#...#
+#...#.B.#
+#...#.b##
+#a..#...#
+#########
+
+level 3-4 Wrong Way Round
+par 8
+mirror
+#######
+#b....#
+#..#AB#
+#....a#
+#######
+
+level 3-5 Counterpoint
+par 7
+mirror
+#######
+#..A..#
+#B..b.#
+#.a..##
+#######
+
+level 3-6 Mirror Maze
+par 6
+mirror
+#########
+#a..#...#
+#.#.#..B#
+#A..#..b#
+#########
+
+level 3-7 Contrary
+par 7
+mirror
+#######
+#A.b..#
+#.a...#
+##B...#
+#######
+
+level 3-8 Glass Door
+par 11
+mirror
+########
+#.b....#
+#.B.pA.#
+#.#....#
+#.P...a#
+########

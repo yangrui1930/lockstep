@@ -1,0 +1,68 @@
+; World 5: Fall. A piece that falls into a pit goes back to its own start.
+; Format: docs/design/level-format.md. `par` is written by tools/levels.sh.
+
+level 5-1 Fresh Start
+par 4
+#######
+#Aa.x##
+#######
+#B...b#
+#######
+
+level 5-2 Try Again
+par 5
+#######
+#.....#
+#...b.#
+#aABx##
+#######
+
+level 5-3 Drop In
+par 5
+#######
+#..a.b#
+#BA..x#
+#.....#
+#######
+
+level 5-4 Do Over
+par 6
+#########
+#A..#Bb.#
+#a..#.###
+#.#.#..x#
+#########
+
+level 5-5 Long Way Home
+par 9
+#######
+#..bB.#
+#A....#
+#x#a..#
+#######
+
+level 5-6 Square One
+par 6
+#########
+#a..#..b#
+#A..#B..#
+##x.#...#
+#########
+
+level 5-7 Trapdoor
+par 10
+#########
+#a..#.B.#
+#A..#...#
+#..x#b.##
+#...#.###
+#########
+
+level 5-8 Last Step
+par 10
+########
+#..x#a.#
+#...P..#
+#..#.pA#
+#...#bB#
+########

@@ -1,7 +1,7 @@
 extends Node2D
 ## The puzzle screen: keyboard input -> PuzzleSession (the rules) -> animated
-## board and HUD. Moves never wait for animations: a new input finishes the
-## running animation instantly, then applies.
+## board, sounds and HUD. Moves never wait for animations: a new input finishes
+## the running animation instantly, then applies. Undo and restart snap at once.
 
 signal level_won(moves: int, par: int)
 
@@ -14,13 +14,25 @@ const PieceView = preload("res://scenes/game/piece_view.gd")
 const Palette = preload("res://scenes/game/palette.gd")
 
 const MOVE_ACTIONS: Array[StringName] = [&"move_up", &"move_right", &"move_down", &"move_left"]
-const HUD_TOP := 96.0
+const HUD_TOP := 104.0
 const HUD_BOTTOM := 64.0
-const MAX_TILE := 72.0
+const MAX_TILE := 76.0
 
-@export var move_time: float = 0.11
+@export_group("Timing (seconds)")
+@export var move_time: float = 0.10
+@export var land_time: float = 0.14
+@export var fall_time: float = 0.16
+@export var swap_time: float = 0.14
 @export var repeat_delay: float = 0.22
-@export var repeat_interval: float = 0.09
+@export var repeat_interval: float = 0.085
+@export_group("Juice")
+## Squash on landing: scale along the move axis (the other axis gets the inverse).
+@export var land_squash: float = 0.80
+## How far a blocked piece nudges toward the obstacle, in tiles.
+@export var bump_distance: float = 0.14
+@export var shake_fall: float = 6.0
+@export var shake_fail: float = 12.0
+@export var shake_decay: float = 40.0
 
 ## Global level index to play; -1 means Progress.current_level.
 var level_index: int = -1
@@ -28,6 +40,7 @@ var level: Level
 var session: PuzzleSession
 var won: bool = false
 
+var _world: Node2D
 var _board: BoardView
 var _piece_a: PieceView
 var _piece_b: PieceView
@@ -36,11 +49,16 @@ var _held: StringName = &""
 var _held_time: float = 0.0
 var _repeat_time: float = 0.0
 var _tile: float = 64.0
+var _board_origin: Vector2 = Vector2.ZERO
+var _shake: float = 0.0
 
 var _title_label: Label
+var _mirror_label: Label
 var _moves_label: Label
 var _hint_label: Label
-var _win_label: Label
+var _win_panel: PanelContainer
+var _win_title: Label
+var _win_detail: Label
 
 
 func _ready() -> void:
@@ -64,8 +82,10 @@ func _build() -> void:
 	bg_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.add_child(bg_rect)
 
+	_world = Node2D.new()
+	add_child(_world)
 	_board = BoardView.new()
-	add_child(_board)
+	_world.add_child(_board)
 	_piece_a = PieceView.new()
 	_piece_b = PieceView.new()
 	_board.add_child(_piece_a)
@@ -74,15 +94,38 @@ func _build() -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
 	_title_label = _make_label(hud, 30, Palette.TEXT)
-	_title_label.position = Vector2(40, 28)
+	_mirror_label = _make_label(hud, 18, Palette.PIECE_B)
+	_mirror_label.text = "MIRROR  ·  the diamond moves left when you press right"
+	_mirror_label.visible = level.mirror
 	_moves_label = _make_label(hud, 26, Palette.TEXT)
 	_moves_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_hint_label = _make_label(hud, 18, Palette.TEXT_DIM)
-	_hint_label.text = "Arrows / WASD: move both   ·   Z: undo   ·   R: restart"
+	_hint_label = _make_label(hud, 17, Palette.TEXT_DIM)
+	_hint_label.text = "ARROWS / WASD  move both     Z  undo     R  restart     ESC  menu"
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_win_label = _make_label(hud, 34, Palette.TEXT)
-	_win_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_win_label.visible = false
+	_build_win_panel(hud)
+
+
+func _build_win_panel(hud: CanvasLayer) -> void:
+	_win_panel = PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(Palette.BACKGROUND, 0.92)
+	style.border_color = Palette.ACCENT
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(6)
+	style.content_margin_left = 36
+	style.content_margin_right = 36
+	style.content_margin_top = 18
+	style.content_margin_bottom = 18
+	_win_panel.add_theme_stylebox_override("panel", style)
+	var box := VBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	_win_panel.add_child(box)
+	_win_title = _make_label(box, 36, Palette.ACCENT)
+	_win_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_win_detail = _make_label(box, 19, Palette.TEXT)
+	_win_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_win_panel.visible = false
+	hud.add_child(_win_panel)
 
 
 func _make_label(parent: Node, size: int, color: Color) -> Label:
@@ -98,18 +141,24 @@ func _layout() -> void:
 	var avail := Vector2(view.x - 80.0, view.y - HUD_TOP - HUD_BOTTOM)
 	_tile = floorf(minf(MAX_TILE, minf(avail.x / level.width, avail.y / level.height)))
 	var board_size := Vector2(level.width, level.height) * _tile
-	_board.position = Vector2((view.x - board_size.x) * 0.5, HUD_TOP + (avail.y - board_size.y) * 0.5).floor()
+	_board_origin = Vector2((view.x - board_size.x) * 0.5, HUD_TOP + (avail.y - board_size.y) * 0.5).floor()
+	_world.position = Vector2.ZERO
+	_board.position = _board_origin
 	_board.setup(level, _tile)
 	_piece_a.setup(Palette.PIECE_A, true, _tile)
-	_piece_b.setup(Palette.PIECE_B, false, _tile)
+	_piece_b.setup(Palette.PIECE_B, false, _tile, level.mirror)
+	_title_label.position = Vector2(40, 26)
+	_mirror_label.position = Vector2(42, 66)
 	_moves_label.position = Vector2(view.x - 440.0, 30)
 	_moves_label.size = Vector2(400, 40)
-	_hint_label.position = Vector2(0, view.y - 44.0)
+	_hint_label.position = Vector2(0, view.y - 42.0)
 	_hint_label.size = Vector2(view.x, 30)
-	_win_label.position = Vector2(0, view.y - 96.0)
-	_win_label.size = Vector2(view.x, 44)
+	_win_panel.reset_size()
+	_win_panel.position = Vector2((view.x - _win_panel.size.x) * 0.5, view.y - HUD_BOTTOM - _win_panel.size.y - 8.0)
 	_snap_views()
 
+
+# ---------------------------------------------------------------- input
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.is_echo():
@@ -131,6 +180,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif won and event.is_action_pressed(&"ui_accept"):
 		_next_level()
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"pause"):
+		_exit_to_menu()
+		get_viewport().set_input_as_handled()
 
 
 func _press(action: StringName) -> void:
@@ -148,6 +200,7 @@ func _release(action: StringName) -> void:
 
 
 func _process(delta: float) -> void:
+	_update_shake(delta)
 	if _held == &"":
 		return
 	_held_time += delta
@@ -165,25 +218,37 @@ func _do(action: StringName) -> void:
 		&"undo":
 			if session.undo():
 				won = false
-				_refresh()
-				_snap_views()
+				Audio.play("undo")
+				_after_jump()
 		&"restart":
 			if session.restart():
 				won = false
-				_refresh()
-				_snap_views()
+				Audio.play("restart")
+				_flash_pieces()
+				_after_jump()
 		_:
 			if won:
 				return
 			var dir: int = MOVE_ACTIONS.find(action)
 			if dir < 0:
 				return
+			var groups_before: int = Rules.pressed_groups(level, session.a, session.b)
+			var doors_before: int = _open_door_count()
 			var r: Rules.StepResult = session.move(dir)
 			_animate(r)
+			_play_step_sounds(r, groups_before, doors_before)
 			_refresh()
 			if r.changed() and r.won:
 				_on_won()
 
+
+func _after_jump() -> void:
+	_refresh()
+	_snap_views()
+	_board.set_state(session.a, session.b, true)
+
+
+# ---------------------------------------------------------------- animation
 
 func is_animating() -> bool:
 	for t in _tweens:
@@ -210,48 +275,226 @@ func _snap_piece(piece: PieceView) -> void:
 	piece.scale = Vector2.ONE
 	piece.rotation = 0.0
 	piece.modulate = Color.WHITE
-	piece.position = _board.cell_center(session.a if piece == _piece_a else session.b)
+	var cell: int = session.a if piece == _piece_a else session.b
+	piece.position = _board.cell_center(cell)
+	var goal: int = level.goal_a if piece == _piece_a else level.goal_b
+	piece.lit = 1.0 if cell == goal else 0.0
 
 
 func _animate(r: Rules.StepResult) -> void:
-	_animate_piece(_piece_a, r.before_a, r.mid_a, r.dir, r.bumped_a or r.blocked_a)
-	_animate_piece(_piece_b, r.before_b, r.mid_b, r.dir_b, r.bumped_b or r.blocked_b)
+	_animate_piece(_piece_a, r, true)
+	_animate_piece(_piece_b, r, false)
 	_board.set_state(session.a, session.b)
+	if r.invalid:
+		_shake = shake_fail
+	elif r.fell_a or r.fell_b:
+		_shake = maxf(_shake, shake_fall)
 
 
-func _animate_piece(piece: PieceView, before: int, mid: int, dir: int, stopped: bool) -> void:
+func _animate_piece(piece: PieceView, r: Rules.StepResult, is_a: bool) -> void:
+	var before: int = r.before_a if is_a else r.before_b
+	var mid: int = r.mid_a if is_a else r.mid_b
+	var dir: int = r.dir if is_a else r.dir_b
+	var stopped: bool = (r.bumped_a or r.blocked_a) if is_a else (r.bumped_b or r.blocked_b)
+	var fell: bool = r.fell_a if is_a else r.fell_b
 	var from: Vector2 = _board.cell_center(before)
+	var axis: Vector2 = Vector2(Level.DIR_VECTORS[dir])
 	piece.position = from
 	var t := create_tween()
 	_tweens.append(t)
 	if stopped:
-		var nudge: Vector2 = Vector2(Level.DIR_VECTORS[dir]) * _tile * 0.15
-		t.tween_property(piece, "position", from + nudge, move_time * 0.4)
-		t.tween_property(piece, "position", from, move_time * 0.6)
+		var nudge: Vector2 = axis * _tile * bump_distance
+		t.tween_property(piece, "position", from + nudge, move_time * 0.4).set_ease(Tween.EASE_OUT)
+		t.tween_property(piece, "position", from, move_time * 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+		if r.bumped_a if is_a else r.bumped_b:
+			t.parallel().tween_callback(_spark.bind(from + axis * _tile * 0.5, piece.color, 4))
 	else:
 		t.tween_property(piece, "position", _board.cell_center(mid), move_time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		if fell:
+			t.tween_property(piece, "scale", Vector2.ZERO, fall_time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			t.parallel().tween_property(piece, "rotation", TAU * 0.6, fall_time)
+			if r.invalid:
+				t.tween_callback(_snap_piece.bind(piece))
+				return
+			var start: Vector2 = _board.cell_center(level.start_a if is_a else level.start_b)
+			t.tween_callback(func() -> void:
+				piece.position = start
+				piece.rotation = 0.0
+				_spark(start, piece.color, 10)
+				Audio.play("respawn", -4.0))
+			t.tween_property(piece, "scale", Vector2.ONE, fall_time).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		elif not r.swapped and not r.invalid:
+			var squash := Vector2(land_squash, 1.0 / land_squash) if axis.x != 0.0 else Vector2(1.0 / land_squash, land_squash)
+			t.tween_property(piece, "scale", squash, land_time * 0.3).set_ease(Tween.EASE_OUT)
+			t.tween_property(piece, "scale", Vector2.ONE, land_time * 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if r.invalid:
+		t.tween_interval(fall_time)
+		t.tween_callback(_snap_piece.bind(piece))
+		return
+	if r.swapped:
+		var target: Vector2 = _board.cell_center(r.after_a if is_a else r.after_b)
+		t.tween_property(piece, "scale", Vector2.ONE * 0.2, swap_time * 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		t.tween_callback(func() -> void:
+			piece.position = target
+			_spark(target, Palette.SWAP, 6))
+		t.tween_property(piece, "scale", Vector2.ONE, swap_time * 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	t.tween_callback(_snap_piece.bind(piece))
 
+
+func _flash_pieces() -> void:
+	for piece in [_piece_a, _piece_b]:
+		var t := create_tween()
+		_tweens.append(t)
+		piece.scale = Vector2.ONE * 0.4
+		t.tween_property(piece, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _update_shake(delta: float) -> void:
+	if _shake <= 0.0:
+		return
+	_shake = maxf(0.0, _shake - shake_decay * delta)
+	_world.position = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * _shake
+
+
+## A small one-shot burst of particles at a board position.
+func _spark(at: Vector2, color: Color, amount: int) -> void:
+	var p := CPUParticles2D.new()
+	p.position = at
+	p.amount = amount
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.lifetime = 0.35
+	p.spread = 180.0
+	p.gravity = Vector2.ZERO
+	p.initial_velocity_min = _tile * 0.8
+	p.initial_velocity_max = _tile * 2.0
+	p.damping_min = _tile * 2.0
+	p.damping_max = _tile * 3.0
+	p.scale_amount_min = _tile * 0.04
+	p.scale_amount_max = _tile * 0.08
+	p.color = color
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 1))
+	fade.set_color(1, Color(1, 1, 1, 0))
+	p.color_ramp = fade
+	_board.add_child(p)
+	p.emitting = true
+	p.finished.connect(p.queue_free)
+
+
+func _celebrate() -> void:
+	for goal in [level.goal_a, level.goal_b]:
+		var at: Vector2 = _board.cell_center(goal)
+		var p := CPUParticles2D.new()
+		p.position = at
+		p.amount = 48
+		p.one_shot = true
+		p.explosiveness = 0.9
+		p.lifetime = 0.9
+		p.spread = 180.0
+		p.gravity = Vector2(0, _tile * 3.0)
+		p.initial_velocity_min = _tile * 2.0
+		p.initial_velocity_max = _tile * 5.0
+		p.damping_min = _tile * 1.0
+		p.damping_max = _tile * 2.0
+		p.scale_amount_min = _tile * 0.05
+		p.scale_amount_max = _tile * 0.11
+		var colors := Gradient.new()
+		colors.set_color(0, Palette.PIECE_A if goal == level.goal_a else Palette.PIECE_B)
+		colors.set_color(1, Palette.ACCENT)
+		p.color_initial_ramp = colors
+		var fade := Gradient.new()
+		fade.set_color(0, Color(1, 1, 1, 1))
+		fade.set_color(1, Color(1, 1, 1, 0))
+		p.color_ramp = fade
+		_board.add_child(p)
+		p.emitting = true
+		p.finished.connect(p.queue_free)
+	for piece in [_piece_a, _piece_b]:
+		var t := create_tween()
+		_tweens.append(t)
+		t.tween_property(piece, "scale", Vector2.ONE * 1.35, 0.12).set_ease(Tween.EASE_OUT)
+		t.tween_property(piece, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+# ---------------------------------------------------------------- sound
+
+func _open_door_count() -> int:
+	var n := 0
+	for d in level.doors:
+		if session.is_door_open(d):
+			n += 1
+	return n
+
+
+func _play_step_sounds(r: Rules.StepResult, groups_before: int, doors_before: int) -> void:
+	if r.invalid:
+		Audio.play("fail")
+		return
+	var moved_a: bool = r.mid_a != r.before_a
+	var moved_b: bool = r.mid_b != r.before_b
+	if moved_a or moved_b:
+		Audio.play("move", 0.0, randf_range(0.96, 1.04))
+	if (r.bumped_a or r.blocked_a or r.bumped_b or r.blocked_b):
+		Audio.play("bump", -3.0 if (moved_a or moved_b) else 0.0)
+	if r.fell_a or r.fell_b:
+		Audio.play("fall")
+	if r.swapped:
+		Audio.play("swap")
+	if Rules.pressed_groups(level, session.a, session.b) != groups_before:
+		Audio.play("plate", -2.0)
+	var doors_after: int = _open_door_count()
+	if doors_after > doors_before:
+		Audio.play("door_open")
+	elif doors_after < doors_before:
+		Audio.play("door_close")
+
+
+# ---------------------------------------------------------------- HUD and flow
 
 func _refresh() -> void:
 	_title_label.text = "%s   %s" % [level.id, level.title]
 	var par_text: String = str(level.par) if level.par >= 0 else "?"
-	_moves_label.text = "MOVES %d    BEST %s" % [session.moves, par_text]
-	_win_label.visible = won
+	var text: String = "MOVES %d   /   PAR %s" % [session.moves, par_text]
+	var record: Variant = Progress.data.best.get(level.id)
+	if record != null:
+		text += "   ·   YOUR BEST %d" % record
+	_moves_label.text = text
+	_moves_label.add_theme_color_override("font_color", Palette.TEXT if session.moves <= level.par else Palette.TEXT_DIM)
+	_win_panel.visible = won
 	if won:
-		_win_label.text = "SOLVED in %d   ·   Enter: next level   ·   Z: undo" % session.moves
+		if session.moves <= level.par:
+			_win_title.text = "PERFECT"
+			_win_detail.text = "Solved in %d moves, the best possible.\nENTER  next level      Z  undo      ESC  menu" % session.moves
+		else:
+			_win_title.text = "SOLVED"
+			_win_detail.text = "%d moves. It can be done in %d.\nENTER  next level      R  try again      ESC  menu" % [session.moves, level.par]
+		_layout_win_panel()
+
+
+func _layout_win_panel() -> void:
+	var view: Vector2 = get_viewport_rect().size
+	_win_panel.reset_size()
+	_win_panel.position = Vector2((view.x - _win_panel.size.x) * 0.5, view.y - HUD_BOTTOM - _win_panel.size.y - 4.0).floor()
 
 
 func _on_won() -> void:
 	won = true
 	_held = &""
+	Progress.record_win(level_index, session.moves)
+	Audio.play("win")
+	_celebrate()
 	_refresh()
 	level_won.emit(session.moves, level.par)
 
 
 func _next_level() -> void:
 	if level_index + 1 >= LevelLibrary.count():
-		get_tree().change_scene_to_file("res://scenes/main/main.tscn")
+		_exit_to_menu()
 		return
 	Progress.current_level = level_index + 1
 	get_tree().reload_current_scene()
+
+
+func _exit_to_menu() -> void:
+	get_tree().change_scene_to_file("res://scenes/main/main.tscn")
