@@ -19,6 +19,7 @@ config/icon="res://icon.svg"
 [autoload]
 
 DevTools="*res://scripts/autoload/dev_tools.gd"
+Progress="*res://scripts/autoload/progress.gd"
 
 [display]
 

@@ -1,0 +1,44 @@
+; World 1: Lockstep. Walls and goals only.
+; Format: docs/design/level-format.md. `par` is written by tools/levels.sh.
+
+level 1-1 Side by Side
+par 6
+#########
+#A.....a#
+#B.....b#
+#########
+
+level 1-2 Hold Up
+par 6
+#########
+#A...a#.#
+#.......#
+#B.....b#
+#########
+
+level 1-3 Floor It
+par 6
+#######
+#A....#
+#.....#
+#....a#
+#B...b#
+#######
+
+level 1-4 Notch
+par 7
+#######
+#A....#
+#.#.#.#
+#....a#
+#B#..b#
+#######
+
+level 1-5 Crossing
+par 11
+#########
+#A..#...#
+#.#...#.#
+#...#..a#
+#B#...#b#
+#########

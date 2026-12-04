@@ -2,18 +2,29 @@ extends Node
 ## Command-line hooks so agents and scripts can drive the game.
 ## Pass these after `--` (tools/run.sh and tools/screenshot.sh do that for you):
 ##   --scene=res://path/to/scene.tscn   start from this scene instead of the main scene
+##   --level=1-3                        start playing this level (by id)
 ##   --screenshot=/abs/path.png         save one screenshot, then quit
 ##   --screenshot-delay=N               frames to wait before the screenshot (default 10)
 ## In debug builds, Esc quits from any scene unless that scene handles Esc itself
 ## (autoloads get _unhandled_input last, after the current scene).
 
 const CliArgs = preload("res://scripts/core/cli_args.gd")
+const LevelLibrary = preload("res://scripts/core/level_library.gd")
+const GAME_SCENE := "res://scenes/game/game.tscn"
 
 
 func _ready() -> void:
 	var args: Dictionary = CliArgs.parse(OS.get_cmdline_user_args())
 	if args.has("scene"):
 		_start_from_scene(args["scene"])
+	elif args.has("level"):
+		var index: int = LevelLibrary.index_of(args["level"])
+		if index < 0:
+			push_error("DevTools: no level with id '%s'" % args["level"])
+			get_tree().quit(1)
+			return
+		Progress.current_level = index
+		_start_from_scene(GAME_SCENE)
 	if args.has("screenshot"):
 		_screenshot_and_quit(args["screenshot"], int(args.get("screenshot-delay", "10")))
 

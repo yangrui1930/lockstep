@@ -4,6 +4,8 @@
 #   2. boot the game (main scene + autoloads) headless for 60 frames
 #   3. run every scene under scenes/ for 30 frames (tests/smoke_scenes.gd)
 #   4. run the unit tests
+#   5. verify every level: solvable, par up to date, new mechanics necessary
+#   6. replay every level's solution through the real game scene
 # Any error output fails the check.
 set -euo pipefail
 source "$(dirname "$0")/_godot.sh"
@@ -32,3 +34,23 @@ fi
 
 echo "== tests"
 SKIP_IMPORT=1 "$(dirname "$0")/test.sh"
+
+# Runs a headless Godot script; fails on a non-zero exit or error output.
+run_gate() {
+  local name="$1"
+  shift
+  local status=0
+  local out
+  out="$("$GODOT" --headless "$@" 2>&1)" || status=$?
+  echo "$out" | grep -vE '^Godot Engine v'
+  if [[ $status -ne 0 ]] || grep -qE "$ERROR_PATTERN" <<<"$out"; then
+    echo "check.sh: $name failed (see above)" >&2
+    exit 1
+  fi
+}
+
+echo "== levels: solvable, par, mechanic necessity"
+run_gate "level verification" --path "$PROJECT_ROOT" -s res://tests/verify_levels.gd
+
+echo "== replay: every solution through the game scene"
+run_gate "replay" --fixed-fps 60 --path "$PROJECT_ROOT" -s res://tests/replay_levels.gd
