@@ -1,0 +1,14 @@
+# Godot 4 cache and generated files
+.godot/
+/android/
+
+# Exports
+/build/
+/export/
+
+# Local output: screenshots, API dumps (see tools/)
+/tmp/
+
+# OS / editor
+.DS_Store
+*.swp
