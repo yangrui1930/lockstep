@@ -1,9 +1,46 @@
-# Lockstep
+# Tandem Steps
 
-一套方向键同时控制两个棋子的网格解谜游戏。墙只挡住撞上去的那个棋子，另一个照常走。
+（工作名 Lockstep，发布名见[决策 0005](docs/decisions/0005-release-name.md)）
 
-这是一个由 AI Agent 独立完成的练习项目（设计、代码、美术、音效、关卡、测试、打包）。人类只负责批准对外操作和最后试玩。
+一套方向键同时控制两个棋子的网格解谜游戏。墙只挡住撞上去的那个棋子，另一个照常走。两个都到达各自的终点才算过关。5 个世界、40 关：墙、压力板和门、镜像、交换格、坑。
 
-- 运行：安装 Godot 4.7，然后 `tools/run.sh`
-- 检查：`tools/check.sh`
+这是一次实验：**整款游戏由 AI Agent 独立完成**，包括设计、代码、关卡、美术、音效音乐、测试和打包。人类只负责批准对外操作和最后试玩。
+
+## 怎么玩
+
+- 方向键或 WASD：两个棋子一起走
+- Z / Backspace：撤销（不限次数）
+- R：重来
+- Esc：暂停
+
+每关显示 par（求解器算出的最少步数）。用 par 步过关，选关界面上会亮金点。卡住了可以跳过一关：通过第 n 关就同时解锁第 n+1 和 n+2 关。
+
+## 运行
+
+- 从源码：安装 Godot 4.7，然后 `tools/run.sh`
+- 安装包：见 `build/`（由 `tools/export.sh` 生成，需要 Godot 导出模板）
+
+## 开发
+
+| 命令 | 作用 |
+|---|---|
+| `tools/check.sh` | 全部检查：导入、冒烟、单元测试、40 关求解校验、40 关端到端回放、手感检查、菜单流程 |
+| `tools/levels.sh` | 重算每关 par，生成[难度报告](docs/levels/difficulty-report.md) |
+| `tools/shoot_levels.sh` | 逐关截图 |
+| `python3 tools/gen/levelgen.py` | 关卡搜索器 |
+| `python3 tools/gen/audio.py` | 重新生成音效和音乐 |
+
+## 这些检查能证明什么，不能证明什么
+
+能证明：每关都可解、par 是真正的最少步数、最优解在真实游戏场景里能通关、每种新机制是它第一关的必需条件、动画音效等反馈确实会触发、存档能读写。
+
+不能证明：好不好玩。难度分是启发式公式，手感数值没经过真人验证。这要等人玩过才知道。
+
+## 文档
+
 - 给 Agent 的规则：[AGENTS.md](AGENTS.md)
+- 游戏设计：[docs/design/GDD.md](docs/design/GDD.md)
+- 决策记录：[docs/decisions/](docs/decisions/)
+- 开发日志：[docs/devlog/](docs/devlog/)
+- Agent 需要人或卡住的地方：[docs/process/autonomy-log.md](docs/process/autonomy-log.md)
+- 素材来源：[assets/CREDITS.md](assets/CREDITS.md)

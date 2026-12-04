@@ -53,7 +53,7 @@ class TitleArt:
 
 func _ready() -> void:
 	var box: VBoxContainer = UI.screen(self, 12)
-	var title: Label = UI.label("LOCKSTEP", 96, Palette.TEXT)
+	var title: Label = UI.label("TANDEM STEPS", 88, Palette.TEXT)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_constant_override("outline_size", 10)
 	title.add_theme_color_override("font_outline_color", Color(Palette.WALL_LINE, 0.35))
