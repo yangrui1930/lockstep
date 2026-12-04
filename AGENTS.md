@@ -99,6 +99,8 @@ tmp/                 本地输出，不提交（有 .gdignore）
 - 本项目倾向于在脚本里搭节点（`_ready()` 里 `add_child`），`.tscn` 只放根节点和少量固定子节点，避免手写大段场景文本。
 - `.godot/` 是缓存，不提交；`*.import` 和 `*.uid` 要提交。
 - 改 `project.godot` 里的设置：写一个临时的无窗口脚本（`extends SceneTree`），调用 `ProjectSettings.set_setting(...)` 和 `ProjectSettings.save()`，让 Godot 自己写，再看 `git diff` 确认只改了预期的部分。代码新建的 `InputEventKey` 默认 `device = 16`，要设成 `-1`。
+- **换场景一律延后**：`change_scene_to_file`、`reload_current_scene` 用 `.call_deferred()`（或 `scripts/ui/ui.gd` 的 `UI.go()`）。在 `_ready`、输入回调、信号回调里同步换场景，会碰到"父节点忙"或当前节点已被移除（见 agent-mistakes）。
+- 测试和调试入口（回放、`--solve` 等）必须设 `Progress.persist = false` 或用 `--save-path=`，不能写玩家的存档。
 - 测试或回放里用代码合成按键事件时，同样把 `device` 设成 `-1`，并同时设 `keycode` 和 `physical_keycode`。
 
 ## 工作方式
