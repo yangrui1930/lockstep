@@ -7,10 +7,14 @@ extends SceneTree
 ## samples the pieces frame by frame: a move must tween (not teleport) and squash
 ## on landing, a blocked move must nudge, undo and restart must snap in the same
 ## frame, a win must emit particles, a fall or an invalid move must shake the
-## screen, and every action must ask Audio for a sound.
+## screen, every action must ask Audio for a sound, and H must show a hint (or
+## say "no way to win" in a dead end).
 
 const ErrorCatcher = preload("res://tests/error_catcher.gd")
 const LevelParser = preload("res://scripts/core/level_parser.gd")
+const LevelLibrary = preload("res://scripts/core/level_library.gd")
+const Rules = preload("res://scripts/core/rules.gd")
+const Hint = preload("res://scripts/core/hint.gd")
 const GAME_SCENE := "res://scenes/game/game.tscn"
 const MAX_FRAMES := 120
 
@@ -43,6 +47,8 @@ func _run() -> void:
 	await _check_invalid()
 	await _check_swap()
 	await _check_door()
+	await _check_hint()
+	await _check_dead_end_hint()
 
 	for e in catcher.take():
 		_fail("runtime error: " + e)
@@ -125,12 +131,13 @@ func _check_undo_and_restart() -> void:
 
 
 func _check_win() -> void:
-	var game: Node = await _open(WALK)
+	var game: Node = await _open("par 4\n" + WALK)
 	_sounds.clear()
 	for k in 4:
 		await _press(KEY_RIGHT)
 		await _settle(game)
 	_expect(game.won, "win: four moves right solve the walk level")
+	_expect(game._win_title.text == "PERFECT", "win: four moves with par 4 and no hint is PERFECT")
 	var particles := 0
 	for c in game._board.get_children():
 		if c is CPUParticles2D:
@@ -184,6 +191,49 @@ func _check_door() -> void:
 	await _press(KEY_LEFT)
 	await _settle(game)
 	_expect(_sounds.has("door_close"), "leaving the plate plays door_close (got %s)" % ",".join(_sounds))
+	await _close(game)
+
+
+func _check_hint() -> void:
+	var game: Node = await _open("par 4\n" + WALK)
+	_send(KEY_H, true)
+	await process_frame
+	_send(KEY_H, false)
+	_expect(game._hint_arrows.visible and game._hint_arrows.arrows.size() == 2, "hint: H shows an arrow on each piece")
+	_expect(game._message_label.text.contains("RIGHT"), "hint: names the key to press (%s)" % game._message_label.text)
+	await _press(KEY_RIGHT)
+	_expect(not game._hint_arrows.visible and game._message_label.text == "", "hint: the next move clears it")
+	for k in 3:
+		await _settle(game)
+		await _press(KEY_RIGHT)
+	await _settle(game)
+	_expect(game.won and game._win_title.text == "SOLVED", "hint: a hinted win in par is SOLVED, not PERFECT")
+	await _close(game)
+
+
+func _check_dead_end_hint() -> void:
+	# 1-3 "Hold Up" has dead ends next to the start; find a move into one.
+	var lv = LevelLibrary.get_level(LevelLibrary.index_of("1-3"))
+	var hint := Hint.new(lv)
+	var dead_dir := -1
+	for d in 4:
+		var r = Rules.step(lv, lv.start_a, lv.start_b, d)
+		if r.changed() and hint.is_dead_end(r.after_a, r.after_b):
+			dead_dir = d
+			break
+	_expect(dead_dir >= 0, "dead end: 1-3 has a losing first move")
+	if dead_dir < 0:
+		return
+	var game: Node = (load(GAME_SCENE) as PackedScene).instantiate()
+	game.level = lv
+	root.add_child(game)
+	await process_frame
+	await process_frame
+	await _press([KEY_UP, KEY_RIGHT, KEY_DOWN, KEY_LEFT][dead_dir])
+	await _settle(game)
+	await _press(KEY_H)
+	_expect(game._message_label.text.begins_with("No way to win"), "dead end: H says to undo or restart (%s)" % game._message_label.text)
+	_expect(not game._hinted, "dead end: no hint was given, so the win can still be perfect")
 	await _close(game)
 
 

@@ -10,3 +10,4 @@
 | 2026-12-05 | 过关后按 Enter 报 `set_input_as_handled` 空引用 | 在 `_unhandled_input` 里调用 `reload_current_scene()`，场景被立即移除，后面一行再访问视口 | 先标记输入已处理，再 `call_deferred` 换场景。**第二次出现"在回调里同步换场景"**，规则已写进 AGENTS.md |
 | 2026-12-05 | `--solve` 截图时把脚本通关写进了真实存档 | 调试参数复用了正常的通关流程，没想到它会落盘 | 删掉那个存档文件；`--solve` 设 `Progress.persist = false`。测试和调试入口都要显式关掉存档 |
 | 2026-12-05 | `--level=` 参数不生效 | DevTools autoload 先于 Progress 执行 `_ready`，设好的值被 Progress 覆盖 | 延后赋值。autoload 之间的初始化顺序要当心 |
+| 2026-12-05 | 菜单流程测试把一次脚本通关写进了真实的试玩记录 `playlog.jsonl` | 新增试玩记录时，测试只改了存档路径，没改记录路径（同类第二次：测试入口写了玩家数据） | 删掉那行记录；测试改用自己的记录文件并检查它；AGENTS.md 的规则扩展到"所有用户数据文件"，新增数据文件时回查每个测试入口 |

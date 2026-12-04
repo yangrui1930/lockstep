@@ -3,7 +3,7 @@ extends Node
 ## Pass these after `--` (tools/run.sh and tools/screenshot.sh do that for you):
 ##   --scene=res://path/to/scene.tscn   start from this scene instead of the main scene
 ##   --level=1-3                        start playing this level (by id)
-##   --solve / --pause                  with --level: play the solution / open the pause menu
+##   --solve / --pause / --hint         with --level: play the solution / open the pause menu / show a hint
 ##   --verify-world=1                   play every level of world 1 through the game scene with the
 ##                                      solver's solution, print the result, quit (0 = all won).
 ##                                      For checking exported builds; on the web use ?verify-world=1
@@ -38,8 +38,8 @@ func _ready() -> void:
 		# overwrite current_level with the save's "continue" level.
 		(func() -> void: Progress.current_level = index).call_deferred()
 		_start_from_scene(GAME_SCENE)
-	if args.has("solve") or args.has("pause"):
-		_drive_game(args.has("solve"), args.has("pause"))
+	if args.has("solve") or args.has("pause") or args.has("hint"):
+		_drive_game(args.has("solve"), args.has("pause"), args.has("hint"))
 	if args.has("screenshot"):
 		_screenshot_and_quit(args["screenshot"], int(args.get("screenshot-delay", "10")))
 	elif args.has("shoot-levels"):
@@ -101,7 +101,7 @@ func _shoot_levels(dir: String, only: String, delay_frames: int) -> void:
 
 ## --solve plays the level's optimal solution (to look at the win screen);
 ## --pause opens the pause overlay.
-func _drive_game(solve: bool, pause: bool) -> void:
+func _drive_game(solve: bool, pause: bool, hint: bool = false) -> void:
 	for i in 3:
 		await get_tree().process_frame
 	var game: Node = get_tree().current_scene
@@ -112,6 +112,8 @@ func _drive_game(solve: bool, pause: bool) -> void:
 		Progress.persist = false  # a scripted win must not land in the player's save
 		for d in Solver.solve(game.level).path:
 			game._do(game.MOVE_ACTIONS[d])
+	if hint:
+		game._do(&"hint")
 	if pause:
 		game._set_paused(true)
 

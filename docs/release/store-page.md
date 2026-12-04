@@ -22,7 +22,7 @@ Five worlds, forty hand-picked puzzles. Each world adds one idea:
 - **Swap**: step on the swirl and the two pieces trade places.
 - **Fall**: a piece that drops into a pit starts over from where it began.
 
-Unlimited undo, instant restart, and every level shows its par: the fewest moves a solver could find. Beat par and the level gets a gold mark.
+Unlimited undo, instant restart, a hint key when you are stuck, and every level shows its par: the fewest moves a solver could find. Beat par and the level gets a gold mark.
 
 ## 特点
 
@@ -38,7 +38,7 @@ The whole game (design, code, levels, art, sound effects and music) was made by 
 
 ## 操作
 
-Arrow keys or WASD to move · Z or Backspace to undo · R to restart · Esc to pause
+Arrow keys or WASD to move · Z or Backspace to undo · R to restart · H for a hint · Esc to pause
 
 ## 平台
 

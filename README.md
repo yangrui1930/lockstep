@@ -11,6 +11,7 @@
 - 方向键或 WASD：两个棋子一起走
 - Z / Backspace：撤销（不限次数）
 - R：重来
+- H：提示下一步（用了提示的这次通关不算最优）
 - Esc：暂停
 
 每关显示 par（求解器算出的最少步数）。用 par 步过关，选关界面上会亮金点。卡住了可以跳过一关：通过第 n 关就同时解锁第 n+1 和 n+2 关。
@@ -29,6 +30,7 @@
 | `tools/check.sh` | 全部检查：导入、冒烟、单元测试、40 关求解校验、40 关端到端回放、手感检查、菜单流程 |
 | `tools/levels.sh` | 重算每关 par，生成[难度报告](docs/levels/difficulty-report.md) |
 | `tools/shoot_levels.sh` | 逐关截图 |
+| `tools/playlog.sh` | 把本地试玩记录汇总成 `tmp/playtest-report.md`，和难度分对比 |
 | `python3 tools/gen/levelgen.py` | 关卡搜索器 |
 | `python3 tools/gen/audio.py` | 重新生成音效和音乐 |
 

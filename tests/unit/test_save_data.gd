@@ -67,3 +67,29 @@ func test_file_write_and_read() -> void:
 func test_missing_file_gives_defaults() -> void:
 	var t: SaveData = SaveData.load_file("user://does_not_exist.json")
 	assert_eq(t.best.size(), 0)
+
+
+func test_hinted_solve_is_not_perfect() -> void:
+	var s := SaveData.new()
+	s.record("1-1", 6, true)
+	assert_true(s.is_solved("1-1"))
+	assert_false(s.is_perfect("1-1", 6), "a hinted solve at par is not perfect")
+	s.record("1-1", 6, false)
+	assert_true(s.is_perfect("1-1", 6), "solving it again without a hint makes it perfect")
+
+
+func test_version_1_save_keeps_perfect_marks() -> void:
+	var s = SaveData.from_json('{"version": 1, "best": {"1-1": 6}}')
+	assert_true(s.is_perfect("1-1", 6), "old saves had no hints, so best counts as clean")
+
+
+func test_clean_best_and_record_play_round_trip() -> void:
+	var s := SaveData.new()
+	s.record("1-1", 8, true)
+	s.record("1-2", 7)
+	s.record_play = false
+	var back = SaveData.from_json(s.to_json())
+	assert_false(back.clean_best.has("1-1"))
+	assert_eq(back.clean_best["1-2"], 7)
+	assert_eq(back.best["1-1"], 8)
+	assert_false(back.record_play)

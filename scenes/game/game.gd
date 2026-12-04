@@ -14,6 +14,8 @@ const PieceView = preload("res://scenes/game/piece_view.gd")
 const Palette = preload("res://scenes/game/palette.gd")
 const BACKGROUND_SHADER = preload("res://scenes/shared/background.gdshader")
 const UI = preload("res://scripts/ui/ui.gd")
+const Hint = preload("res://scripts/core/hint.gd")
+const PlayLog = preload("res://scripts/core/play_log.gd")
 
 const MOVE_ACTIONS: Array[StringName] = [&"move_up", &"move_right", &"move_down", &"move_left"]
 const HUD_TOP := 104.0
@@ -55,6 +57,12 @@ var _repeat_time: float = 0.0
 var _tile: float = 64.0
 var _board_origin: Vector2 = Vector2.ZERO
 var _shake: float = 0.0
+var _hint: Hint
+## A hint was shown during this visit to the level: the win can't be "perfect".
+var _hinted: bool = false
+var _attempt: PlayLog.Attempt
+var _hint_arrows: HintArrows
+var _message_label: Label
 
 var _title_label: Label
 var _mirror_label: Label
@@ -67,6 +75,42 @@ var _pause_layer: CanvasLayer
 var _pause_resume: Button
 
 
+## Pulsing chevrons on the pieces showing the hinted move (each piece's own
+## direction, so the mirrored diamond's arrow points the other way).
+class HintArrows:
+	extends Node2D
+
+	var tile: float = 64.0
+	## [center, direction vector, color] per arrow.
+	var arrows: Array = []
+	var _time: float = 0.0
+
+	func show_arrows(list: Array, p_tile: float) -> void:
+		arrows = list
+		tile = p_tile
+		_time = 0.0
+		visible = not list.is_empty()
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		if visible:
+			_time += delta
+			queue_redraw()
+
+	func _draw() -> void:
+		var pulse: float = 0.5 + 0.5 * sin(_time * 7.0)
+		for arrow in arrows:
+			var c: Vector2 = arrow[0]
+			var v: Vector2 = arrow[1]
+			var col: Color = arrow[2]
+			var side := Vector2(-v.y, v.x)
+			var tip: Vector2 = c + v * tile * (0.62 + 0.08 * pulse)
+			var back: Vector2 = tip - v * tile * 0.2
+			var pts := PackedVector2Array([back + side * tile * 0.18, tip, back - side * tile * 0.18])
+			draw_polyline(pts, Color(col, 0.25), tile * 0.16, true)
+			draw_polyline(pts, Color(col, 0.75 + 0.25 * pulse), tile * 0.06, true)
+
+
 func _ready() -> void:
 	if level == null:
 		if level_index < 0:
@@ -76,6 +120,7 @@ func _ready() -> void:
 	else:
 		level_index = -1
 	session = PuzzleSession.new(level)
+	_hint = Hint.new(level)
 	Audio.play_music()
 	_build()
 	get_viewport().size_changed.connect(_layout)
@@ -104,6 +149,9 @@ func _build() -> void:
 	_piece_b = PieceView.new()
 	_board.add_child(_piece_a)
 	_board.add_child(_piece_b)
+	_hint_arrows = HintArrows.new()
+	_hint_arrows.visible = false
+	_board.add_child(_hint_arrows)
 
 	var hud := CanvasLayer.new()
 	add_child(hud)
@@ -114,7 +162,9 @@ func _build() -> void:
 	_moves_label = _make_label(hud, 26, Palette.TEXT)
 	_moves_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_hint_label = _make_label(hud, 17, Palette.TEXT_DIM)
-	_hint_label.text = "ARROWS / WASD  move both     Z  undo     R  restart     ESC  pause"
+	_hint_label.text = "ARROWS / WASD  move both     Z  undo     R  restart     H  hint     ESC  pause"
+	_message_label = _make_label(hud, 22, Palette.ACCENT)
+	_message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_build_win_panel(hud)
 	_build_pause()
@@ -208,6 +258,8 @@ func _layout() -> void:
 	_mirror_label.position = Vector2(42, 66)
 	_moves_label.position = Vector2(view.x - 760.0, 30)
 	_moves_label.size = Vector2(720, 40)
+	_message_label.position = Vector2(0, view.y - 80.0)
+	_message_label.size = Vector2(view.x, 32)
 	_hint_label.position = Vector2(0, view.y - 42.0)
 	_hint_label.size = Vector2(view.x, 30)
 	_win_panel.reset_size()
@@ -239,6 +291,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_release(&"undo")
 	elif event.is_action_pressed(&"restart"):
 		_do(&"restart")
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"hint"):
+		_do(&"hint")
 		get_viewport().set_input_as_handled()
 	elif won and event.is_action_pressed(&"ui_accept"):
 		get_viewport().set_input_as_handled()
@@ -282,18 +337,23 @@ func _process(delta: float) -> void:
 
 func _do(action: StringName) -> void:
 	_finish_animations()
+	_clear_hint()
 	match action:
 		&"undo":
 			if session.undo():
 				won = false
+				_attempt_now().undos += 1
 				Audio.play("undo")
 				_after_jump()
 		&"restart":
 			if session.restart():
 				won = false
+				_attempt_now().restarts += 1
 				Audio.play("restart")
 				_flash_pieces()
 				_after_jump()
+		&"hint":
+			_show_hint()
 		_:
 			if won:
 				return
@@ -302,12 +362,70 @@ func _do(action: StringName) -> void:
 				return
 			var groups_before: int = Rules.pressed_groups(level, session.a, session.b)
 			var doors_before: int = _open_door_count()
+			var was_dead: bool = _hint.is_dead_end(session.a, session.b)
 			var r: Rules.StepResult = session.move(dir)
+			if r.changed():
+				_attempt_now().steps += 1
+				if not was_dead and _hint.is_dead_end(session.a, session.b):
+					_attempt_now().dead_entries += 1
 			_animate(r)
 			_play_step_sounds(r, groups_before, doors_before)
 			_refresh()
 			if r.changed() and r.won:
 				_on_won()
+
+
+# ---------------------------------------------------------------- hints and play log
+
+func _show_hint() -> void:
+	if won:
+		return
+	var d: int = _hint.next_move(session.a, session.b)
+	if d < 0:
+		_message_label.text = "No way to win from here.   Z  undo     R  restart"
+		_message_label.add_theme_color_override("font_color", Palette.PIT_RIM)
+		Audio.play("bump")
+		return
+	_hinted = true
+	_attempt_now().hints += 1
+	var r: Rules.StepResult = Rules.step(level, session.a, session.b, d)
+	var list: Array = []
+	if not (r.bumped_a or r.blocked_a):
+		list.append([_board.cell_center(session.a), Vector2(Level.DIR_VECTORS[r.dir]), Palette.PIECE_A])
+	if not (r.bumped_b or r.blocked_b):
+		list.append([_board.cell_center(session.b), Vector2(Level.DIR_VECTORS[r.dir_b]), Palette.PIECE_B])
+	_hint_arrows.show_arrows(list, _tile)
+	_message_label.text = "HINT   press %s" % ["UP", "RIGHT", "DOWN", "LEFT"][d]
+	_message_label.add_theme_color_override("font_color", Palette.ACCENT)
+	Audio.play("ui_select")
+
+
+func _clear_hint() -> void:
+	if _hint_arrows != null:
+		_hint_arrows.show_arrows([], _tile)
+	if _message_label != null:
+		_message_label.text = ""
+
+
+## The attempt being recorded, started on first use (a new one after each win).
+func _attempt_now() -> PlayLog.Attempt:
+	if _attempt == null:
+		_attempt = PlayLog.Attempt.new(level.id, level.par, Time.get_ticks_msec())
+	return _attempt
+
+
+func _log_attempt() -> void:
+	if _attempt == null or level_index < 0:
+		_attempt = null
+		return
+	Progress.log_play(_attempt.to_dict(Time.get_ticks_msec(), Time.get_unix_time_from_system()))
+	_attempt = null
+
+
+func _exit_tree() -> void:
+	# Left the level (menu, level select, quit) without winning: log it as a quit.
+	if _attempt != null and _attempt.steps > 0:
+		_log_attempt()
 
 
 func _after_jump() -> void:
@@ -531,7 +649,10 @@ func _refresh() -> void:
 	_moves_label.add_theme_color_override("font_color", Palette.TEXT if session.moves <= level.par else Palette.TEXT_DIM)
 	_win_panel.visible = won
 	if won:
-		if session.moves <= level.par:
+		if _hinted:
+			_win_title.text = "SOLVED"
+			_win_detail.text = "Solved with a hint. Solve it without one for the gold mark.\nENTER  next level      R  try again      ESC  levels"
+		elif session.moves <= level.par:
 			_win_title.text = "PERFECT"
 			_win_detail.text = "Solved in %d moves, the best possible.\nENTER  next level      Z  undo      ESC  levels" % session.moves
 		else:
@@ -550,7 +671,11 @@ func _on_won() -> void:
 	won = true
 	_held = &""
 	if level_index >= 0:
-		Progress.record_win(level_index, session.moves)
+		Progress.record_win(level_index, session.moves, _hinted)
+	var attempt: PlayLog.Attempt = _attempt_now()
+	attempt.won = true
+	attempt.final_moves = session.moves
+	_log_attempt()
 	Audio.play("win")
 	_celebrate()
 	_refresh()

@@ -36,6 +36,16 @@ func _ready() -> void:
 		Progress.set_fullscreen(on))
 	grid.add_child(fullscreen)
 
+	grid.add_child(UI.label("Save play data\n(local file, for tuning levels)", 18))
+	var record := CheckButton.new()
+	record.name = "RecordPlay"
+	record.button_pressed = Progress.data.record_play
+	record.tooltip_text = ProjectSettings.globalize_path(Progress.play_log_path)
+	record.toggled.connect(func(on: bool) -> void:
+		Audio.play("ui_select")
+		Progress.set_record_play(on))
+	grid.add_child(record)
+
 	_reset = Button.new()
 	_reset.name = "Reset"
 	_reset.text = RESET_TEXT

@@ -12,6 +12,8 @@ const ErrorCatcher = preload("res://tests/error_catcher.gd")
 const SaveData = preload("res://scripts/core/save_data.gd")
 const Solver = preload("res://scripts/core/solver.gd")
 const TEST_SAVE := "user://test_menu_flow.json"
+const TEST_LOG := "user://test_menu_flow_playlog.jsonl"
+const PlayLog = preload("res://scripts/core/play_log.gd")
 
 var _failures: PackedStringArray = []
 var _checks: int = 0
@@ -28,6 +30,7 @@ func _run() -> void:
 	_progress = root.get_node("Progress")
 	_remove_save()
 	_progress.save_path = TEST_SAVE
+	_progress.play_log_path = TEST_LOG
 	_progress.persist = true
 	_progress.data = SaveData.new()
 	_progress.current_level = 0
@@ -50,11 +53,17 @@ func _run() -> void:
 		_expect(game.won, "game: the optimal solution wins 1-1")
 		var on_disk: RefCounted = SaveData.load_file(TEST_SAVE)
 		_expect(on_disk.best.get("1-1") == game.level.par, "save file on disk records 1-1 = par (%s)" % str(on_disk.best))
+		var log: Array[Dictionary] = PlayLog.parse_lines(FileAccess.get_file_as_string(TEST_LOG))
+		_expect(log.size() == 1 and log[0]["id"] == "1-1" and log[0]["won"] and int(log[0]["steps"]) == game.level.par, "play log: one line for the 1-1 win (%s)" % str(log))
 		game._unhandled_input(_action_event(&"ui_accept"))
 		await _wait_frames(5)
 		_expect(current_scene.level.id == "1-2", "ENTER after a win goes to 1-2")
+		current_scene._do(&"move_right")
+		await _wait_frames(2)
 
 	levels = await _open("res://scenes/levels/level_select.tscn")
+	var log2: Array[Dictionary] = PlayLog.parse_lines(FileAccess.get_file_as_string(TEST_LOG))
+	_expect(log2.size() == 2 and log2[1]["id"] == "1-2" and not log2[1]["won"], "play log: leaving 1-2 unsolved logs a quit")
 	_expect(_find(levels, "Level_1-1").mark == 2, "level select: 1-1 marked as solved in par")
 	_expect(not _find(levels, "Level_1-2").disabled and not _find(levels, "Level_1-3").disabled, "solving 1-1 opens 1-2 and 1-3 (skip one)")
 	_expect(_find(levels, "Level_1-4").disabled, "1-4 stays locked")
@@ -65,6 +74,10 @@ func _run() -> void:
 	var settings: Node = await _open("res://scenes/settings/settings.tscn")
 	(_find(settings, "Volume_music") as HSlider).value = 0.3
 	_expect(is_equal_approx(SaveData.load_file(TEST_SAVE).music_volume, 0.3), "settings: music volume saved to disk")
+	var record: CheckButton = _find(settings, "RecordPlay")
+	_expect(record.button_pressed, "settings: play log is on by default")
+	record.button_pressed = false
+	_expect(not SaveData.load_file(TEST_SAVE).record_play, "settings: turning the play log off is saved")
 	var reset: Button = _find(settings, "Reset")
 	reset.pressed.emit()
 	_expect(_progress.data.best.size() == 1, "settings: first Reset press only asks to confirm")
@@ -126,7 +139,7 @@ func _action_event(action: StringName) -> InputEventAction:
 
 
 func _remove_save() -> void:
-	for p in [TEST_SAVE, TEST_SAVE + ".tmp"]:
+	for p in [TEST_SAVE, TEST_SAVE + ".tmp", TEST_LOG]:
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(p)
 
