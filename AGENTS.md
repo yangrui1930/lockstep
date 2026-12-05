@@ -39,6 +39,7 @@ Lockstep（工作名）是一款网格解谜游戏：一套方向键同时控制
 | `tools/screenshot.sh [输出.png] [游戏参数]` | 开窗口运行、截一张图、自动退出，打印 PNG 路径 |
 | `tools/shoot_levels.sh` | 开窗口逐关截图到 `tmp/screenshots/levels/` |
 | `tools/run.sh [游戏参数]` | 开窗口运行游戏 |
+| `tools/ios_sim.sh [--install]` | 导出 iOS 的 Xcode 工程，编译模拟器版；`--install` 装进已启动的模拟器并自检第一世界（决策 0009） |
 | `tools/api-docs.sh` | 把本机 Godot 的完整 API 参考导出到 `tmp/godot-api/`（XML） |
 
 游戏参数由 `scripts/autoload/dev_tools.gd` 处理：`--scene=res://...tscn` 从指定场景启动；`--level=1-3` 直接进入某关；`--screenshot=路径`、`--screenshot-delay=帧数` 截图。新增调试参数也加在那里。

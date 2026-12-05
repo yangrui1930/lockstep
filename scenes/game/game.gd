@@ -85,6 +85,8 @@ var _swipe_start: Vector2 = Vector2.ZERO
 var _swipe_done: bool = false
 var _win_buttons: HBoxContainer
 var _pause_resume: Button
+## How far the bottom HUD is raised to clear the system's home-indicator strip.
+var _lift: float = 0.0
 
 
 ## Pulsing chevrons on the pieces showing the hinted move (each piece's own
@@ -301,6 +303,7 @@ func _make_label(parent: Node, size: int, color: Color) -> Label:
 
 func _layout() -> void:
 	var view: Vector2 = get_viewport_rect().size
+	_lift = maxf(0.0, UI.safe_bottom(get_viewport()) + 6.0 - 20.0) if _touch else 0.0
 	var avail := Vector2(view.x - 80.0, view.y - HUD_TOP - _hud_bottom())
 	_tile = floorf(minf(MAX_TILE, minf(avail.x / level.width, avail.y / level.height)))
 	var board_size := Vector2(level.width, level.height) * _tile
@@ -314,20 +317,20 @@ func _layout() -> void:
 	_mirror_label.position = Vector2(42, 66)
 	_moves_label.position = Vector2(view.x - 760.0, 30)
 	_moves_label.size = Vector2(720, 40)
-	var bottom: float = view.y - (96.0 if _touch else 0.0)
+	var bottom: float = view.y - (96.0 + _lift if _touch else 0.0)
 	_message_label.position = Vector2(0, bottom - 80.0)
 	_message_label.size = Vector2(view.x, 32)
 	_hint_label.position = Vector2(0, bottom - 42.0)
 	_hint_label.size = Vector2(view.x, 30)
 	if _touch_bar != null:
 		_touch_bar.reset_size()
-		_touch_bar.position = Vector2((view.x - _touch_bar.size.x) * 0.5, view.y - _touch_bar.size.y - 20.0).floor()
+		_touch_bar.position = Vector2((view.x - _touch_bar.size.x) * 0.5, view.y - _touch_bar.size.y - 20.0 - _lift).floor()
 	_layout_win_panel()
 	_snap_views()
 
 
 func _hud_bottom() -> float:
-	return HUD_BOTTOM_TOUCH if _touch else HUD_BOTTOM
+	return HUD_BOTTOM_TOUCH + _lift if _touch else HUD_BOTTOM
 
 
 # ---------------------------------------------------------------- input

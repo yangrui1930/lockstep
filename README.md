@@ -27,6 +27,7 @@
 - **Windows**：同一条命令生成 `build/windows/TandemSteps-windows.zip`，里面是一个单文件 `TandemSteps.exe`（64 位，游戏数据已内嵌）和字体许可证，解压后双击即可。没有代码签名，第一次运行 Windows SmartScreen 会提示"Windows 已保护你的电脑"，点"更多信息 → 仍要运行"。
 - **Linux**：同一条命令生成 `build/linux/TandemSteps-linux.tar.gz`（x86_64，游戏数据已内嵌）。`tar -xzf TandemSteps-linux.tar.gz` 解压后运行 `TandemSteps/TandemSteps.x86_64`。需要较新的 64 位发行版和支持 OpenGL 3.3 的显卡驱动。
 - **Android**：同一条命令生成 `build/android/TandemSteps.apk`（arm64，横屏，需要本机的签名密钥，见 [docs/release/android.md](docs/release/android.md)）。手机上滑动移动，下方有撤销、重来、提示、暂停按钮；返回键暂停，在标题界面按返回键退出。
+- **iOS**：`tools/ios_sim.sh --install` 生成 Xcode 工程（`build/ios/`），编译模拟器版并装进已启动的 iOS 模拟器，自检第一世界。真机和 TestFlight 需要 Apple 开发者账号，步骤见 [docs/release/ios.md](docs/release/ios.md)。
 - **网页**：`python3 -m http.server 8060 --directory build/web`，浏览器打开 http://localhost:8060 （单线程版本，不需要特殊的 HTTP 头）。
 - **从源码**：安装 Godot 4.7，然后 `tools/run.sh`
 - 构建自检：`tools/export.sh` 会让打好的 macOS 包无窗口跑一遍第一个世界；Windows 和 Linux 的程序在 Mac 上跑不了，改为把它们内嵌的数据包载入本机引擎，用同样的方式跑一遍第一个世界；网页版打开 `index.html?verify-world=1`，结果在浏览器控制台。

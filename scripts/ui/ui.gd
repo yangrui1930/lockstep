@@ -14,6 +14,19 @@ static func touch_mode() -> bool:
 	return force_touch or DisplayServer.is_touchscreen_available()
 
 
+## Height of the strip at the bottom of the screen that the system keeps for
+## itself (the iPhone home indicator), in viewport units. 0 on desktop and web.
+static func safe_bottom(vp: Viewport) -> float:
+	if not OS.has_feature("mobile") or DisplayServer.get_name() == "headless":
+		return 0.0
+	var win: Vector2i = DisplayServer.window_get_size()
+	var safe: Rect2i = DisplayServer.get_display_safe_area()
+	if win.y <= 0 or safe.size.y <= 0:
+		return 0.0
+	var inset: int = maxi(0, win.y - safe.end.y)
+	return inset * vp.get_visible_rect().size.y / win.y
+
+
 static func theme() -> Theme:
 	if _theme != null:
 		return _theme

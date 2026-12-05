@@ -7,7 +7,7 @@
 | 画面（棋盘、墙、棋子、门、压力板、坑、交换格、粒子、光晕） | 运行时用 Godot 的 `_draw()`、`GradientTexture2D`、`CPUParticles2D` 画出：`scenes/game/board_view.gd`、`scenes/game/piece_view.gd`、`scenes/game/game.gd`；配色 `scenes/game/palette.gd` |
 | 背景（漂移网格、中心光、暗角） | 着色器 `scenes/shared/background.gdshader` |
 | 菜单样式 | 代码里构建的 Theme：`scripts/ui/ui.gd` |
-| 图标 | 手写 SVG：`icon.svg` |
+| 图标 | 手写 SVG：`icon.svg`；iOS 用的不透明 1024 版 `assets/icons/ios_1024.png` 由 `tools/gen/ios_icon.gd` 从它渲染 |
 | 音效 `assets/audio/sfx/*.wav`（15 个） | `tools/gen/audio.py`：方波、三角波、噪声和包络，Python 标准库 `wave` 写出 |
 | 音乐 `assets/audio/music/loop.wav` | 同一脚本：84 BPM、四和弦循环，低音 / 琶音 / 铺底 / 镲 / 主旋律，首尾无缝 |
 | 字体（英文） | Godot 内置默认字体 |
