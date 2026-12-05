@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Export the macOS and Web builds into build/, then check the macOS build:
+# Export the macOS, Windows and Web builds into build/, then check the macOS build:
 # unzip it, run the exported app headless with --verify-world=1 (plays every
 # world-1 level with the solver's solution through the real game scene).
-#   tools/export.sh            -> build/macos/TandemSteps.zip, build/web/index.html
+#   tools/export.sh  -> build/macos/TandemSteps.zip, build/windows/TandemSteps-windows.zip,
+#                       build/web/index.html
+# The Windows exe can't run here; its embedded pack is checked by loading it
+# into the local engine (--main-pack) and clearing world 1 the same way.
 # Needs the Godot export templates for this engine version, in
 #   ~/Library/Application Support/Godot/export_templates/<version>/
 # The web build is checked separately in a browser: serve build/web and open
@@ -18,12 +21,17 @@ if [[ ! -d "$templates" ]]; then
 fi
 
 cd "$PROJECT_ROOT"
+# build/ lives inside the project: without .gdignore Godot would import the
+# exported PNGs and pack them into the next export.
+mkdir -p build/macos build/web build/windows
+touch build/.gdignore
+rm -rf build/macos/* build/web/* build/windows/*
 "$GODOT" --headless --path . --import >/dev/null 2>&1 || true
-mkdir -p build/macos build/web
-rm -rf build/macos/* build/web/*
 
 echo "== export macOS"
 "$GODOT" --headless --path . --export-release "macOS" build/macos/TandemSteps.zip
+echo "== export Windows"
+"$GODOT" --headless --path . --export-release "Windows" build/windows/TandemSteps.exe
 echo "== export Web"
 "$GODOT" --headless --path . --export-release "Web" build/web/index.html
 
@@ -36,4 +44,12 @@ bin="$(find "$app/Contents/MacOS" -type f | head -1)"
 out="$("$bin" --headless -- --verify-world=1 2>&1)" || { echo "$out"; echo "export.sh: macOS build failed to clear world 1" >&2; exit 1; }
 echo "$out" | grep VERIFY
 echo "$out" | grep -q "VERIFY RESULT world 1: 8/8 PASS" || { echo "export.sh: unexpected verify output" >&2; exit 1; }
-ls -lh build/macos/TandemSteps.zip build/web/
+
+echo "== verify Windows pack: clear world 1 (pack only; the exe itself needs Windows)"
+out="$("$GODOT" --headless --main-pack build/windows/TandemSteps.exe -- --verify-world=1 2>&1)" || { echo "$out"; echo "export.sh: Windows pack failed to clear world 1" >&2; exit 1; }
+echo "$out" | grep -q "VERIFY RESULT world 1: 8/8 PASS" || { echo "$out"; echo "export.sh: Windows pack: unexpected verify output" >&2; exit 1; }
+echo "VERIFY Windows pack world 1: 8/8 PASS"
+cp assets/fonts/OFL.txt build/windows/OFL-NotoSansSC.txt
+(cd build/windows && rm -f TandemSteps-windows.zip && zip -q -9 TandemSteps-windows.zip TandemSteps.exe OFL-NotoSansSC.txt)
+
+ls -lh build/macos/TandemSteps.zip build/windows/TandemSteps-windows.zip build/web/
