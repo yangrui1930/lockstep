@@ -10,7 +10,8 @@
 | 图标 | 手写 SVG：`icon.svg` |
 | 音效 `assets/audio/sfx/*.wav`（15 个） | `tools/gen/audio.py`：方波、三角波、噪声和包络，Python 标准库 `wave` 写出 |
 | 音乐 `assets/audio/music/loop.wav` | 同一脚本：84 BPM、四和弦循环，低音 / 琶音 / 铺底 / 镲 / 主旋律，首尾无缝 |
-| 字体 | Godot 内置默认字体，没有额外字体文件 |
+| 字体 | Godot 内置默认字体，没有额外字体文件；中文由系统字体回退显示（桌面版），网页版因此只有英文 |
+| 中文界面文字 | `data/i18n/zh.txt`，由 Agent 翻译 |
 | 关卡 | `data/levels/*.txt`：每个世界第 1 关手搭，其余由 `tools/gen/levelgen.py` 搜索、人工挑选 |
 
 重新生成音频：

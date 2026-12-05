@@ -39,7 +39,7 @@ var _summary: String = ""
 
 func _ready() -> void:
 	var box: VBoxContainer = UI.screen(self, 10)
-	var title: Label = UI.label("LEVELS", 44, Palette.TEXT)
+	var title: Label = UI.label(tr("LEVELS"), 44, Palette.TEXT)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 
@@ -55,8 +55,8 @@ func _ready() -> void:
 		info.alignment = BoxContainer.ALIGNMENT_CENTER
 		info.add_theme_constant_override("separation", 0)
 		row.add_child(info)
-		info.add_child(UI.label("%d  %s" % [w + 1, String(LevelLibrary.WORLDS[w]["name"]).to_upper()], 22, Palette.TEXT))
-		var hint: Label = UI.label(WORLD_HINTS[w] if w < WORLD_HINTS.size() else "", 14, Palette.TEXT_DIM)
+		info.add_child(UI.label("%d  %s" % [w + 1, tr(String(LevelLibrary.WORLDS[w]["name"])).to_upper()], 22, Palette.TEXT))
+		var hint: Label = UI.label(tr(WORLD_HINTS[w]) if w < WORLD_HINTS.size() else "", 14, Palette.TEXT_DIM)
 		info.add_child(hint)
 		for index in LevelLibrary.indexes_in_world(w):
 			var lv = LevelLibrary.get_level(index)
@@ -65,7 +65,7 @@ func _ready() -> void:
 			b.text = lv.id
 			b.custom_minimum_size = Vector2(88, 64)
 			b.add_theme_font_size_override("font_size", 22)
-			b.tooltip_text = lv.title
+			b.tooltip_text = tr(lv.title)
 			if Progress.data.is_perfect(lv.id, lv.par):
 				b.mark = LevelButton.Mark.PERFECT
 				perfect += 1
@@ -87,7 +87,7 @@ func _ready() -> void:
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(status)
 	_status = status
-	_summary = "solved %d / %d     in par %d / %d" % [solved, ids.size(), perfect, ids.size()]
+	_summary = tr("solved %d / %d     in par %d / %d") % [solved, ids.size(), perfect, ids.size()]
 	status.text = _summary
 
 	var back: Button = UI.back_button(func() -> void: UI.go(self, UI.TITLE))
@@ -105,10 +105,10 @@ func _on_focus(index: int) -> void:
 	Audio.play("ui_move", -6.0)
 	var lv = LevelLibrary.get_level(index)
 	var best: Variant = Progress.data.best.get(lv.id)
-	var detail: String = "par %d" % lv.par
+	var detail: String = tr("par %d") % lv.par
 	if best != null:
-		detail += "   ·   your best %d" % best
-	_status.text = "%s  %s     %s" % [lv.id, lv.title, detail]
+		detail += tr("   ·   your best %d") % best
+	_status.text = "%s  %s     %s" % [lv.id, tr(lv.title), detail]
 
 
 func _on_level_pressed(index: int) -> void:

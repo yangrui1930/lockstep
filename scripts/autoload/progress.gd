@@ -3,13 +3,15 @@ extends Node
 ## being played. Logic lives in scripts/core/save_data.gd.
 ## Command-line (after `--`): --unlock-all opens every level; --save-path=user://x.json
 ## uses another save file (handy for testing without touching the real one);
-## --playlog-path=user://x.jsonl moves the local play log.
+## --playlog-path=user://x.jsonl moves the local play log; --lang=en|zh overrides
+## the language for this run.
 
 signal settings_changed
 
 const CliArgs = preload("res://scripts/core/cli_args.gd")
 const SaveData = preload("res://scripts/core/save_data.gd")
 const LevelLibrary = preload("res://scripts/core/level_library.gd")
+const I18n = preload("res://scripts/core/i18n.gd")
 
 const DEFAULT_SAVE_PATH := "user://save.json"
 const DEFAULT_PLAYLOG_PATH := "user://playlog.jsonl"
@@ -28,7 +30,10 @@ func _ready() -> void:
 	save_path = args.get("save-path", DEFAULT_SAVE_PATH)
 	play_log_path = args.get("playlog-path", DEFAULT_PLAYLOG_PATH)
 	unlock_all = args.has("unlock-all")
+	I18n.install()
 	data = SaveData.load_file(save_path)
+	_lang_override = args.get("lang", "")
+	apply_language()
 	current_level = data.next_level(level_ids())
 	apply_settings.call_deferred()
 
@@ -102,6 +107,27 @@ func set_volume(which: String, value: float) -> void:
 		"sfx":
 			data.sfx_volume = value
 	apply_settings()
+	save()
+
+
+## --lang= for this run only; never written to the save.
+var _lang_override: String = ""
+
+
+## The language actually shown ("en" or "zh").
+func language() -> String:
+	var setting: String = _lang_override if _lang_override != "" else data.language
+	return I18n.resolve(setting, OS.get_locale(), OS.has_feature("web"))
+
+
+func apply_language() -> void:
+	TranslationServer.set_locale(language())
+
+
+func set_language(code: String) -> void:
+	_lang_override = ""
+	data.language = code
+	apply_language()
 	save()
 
 

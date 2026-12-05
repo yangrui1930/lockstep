@@ -37,6 +37,7 @@ func _run() -> void:
 	var catcher := ErrorCatcher.new()
 	OS.add_logger(catcher)
 	root.get_node("Progress").persist = false
+	TranslationServer.set_locale("en")  # the checks read English text
 	root.get_node("Audio").played.connect(func(s: String) -> void: _sounds.append(s))
 
 	await _check_walk()

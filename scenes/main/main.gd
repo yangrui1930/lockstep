@@ -53,12 +53,12 @@ class TitleArt:
 
 func _ready() -> void:
 	var box: VBoxContainer = UI.screen(self, 12)
-	var title: Label = UI.label("TANDEM STEPS", 88, Palette.TEXT)
+	var title: Label = UI.label(tr("TANDEM STEPS"), 88, Palette.TEXT)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_constant_override("outline_size", 10)
 	title.add_theme_color_override("font_outline_color", Color(Palette.WALL_LINE, 0.35))
 	box.add_child(title)
-	var tagline: Label = UI.label("one set of arrow keys  ·  two pieces  ·  both must reach home", 20, Palette.TEXT_DIM)
+	var tagline: Label = UI.label(tr("one set of arrow keys  ·  two pieces  ·  both must reach home"), 20, Palette.TEXT_DIM)
 	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(tagline)
 	box.add_child(TitleArt.new())
@@ -69,21 +69,21 @@ func _ready() -> void:
 	buttons.custom_minimum_size = Vector2(320, 0)
 	box.add_child(buttons)
 	var solved: int = Progress.data.best.size()
-	var play_text: String = "Play" if solved == 0 else "Continue   %s" % LevelLibrary.get_level(Progress.current_level).id
+	var play_text: String = tr("Play") if solved == 0 else tr("Continue   %s") % LevelLibrary.get_level(Progress.current_level).id
 	var play: Button = UI.button(play_text, _on_play)
 	play.name = "Play"
 	buttons.add_child(play)
-	for item in [["Levels", UI.LEVELS], ["Settings", UI.SETTINGS], ["Credits", UI.CREDITS]]:
-		var path: String = item[1]
-		var b: Button = UI.button(item[0], func() -> void: UI.go(self, path))
+	for item in [["Levels", tr("Levels"), UI.LEVELS], ["Settings", tr("Settings"), UI.SETTINGS], ["Credits", tr("Credits"), UI.CREDITS]]:
+		var path: String = item[2]
+		var b: Button = UI.button(item[1], func() -> void: UI.go(self, path))
 		b.name = item[0]
 		buttons.add_child(b)
 	if not OS.has_feature("web"):
-		var quit: Button = UI.back_button(func() -> void: get_tree().quit(), "Quit")
+		var quit: Button = UI.back_button(func() -> void: get_tree().quit(), tr("Quit"))
 		quit.name = "Quit"
 		buttons.add_child(quit)
 
-	var footer: Label = UI.label("Design, code, levels, art and sound: all made by an AI agent.", 16, Color(Palette.TEXT_DIM, 0.8))
+	var footer: Label = UI.label(tr("Design, code, levels, art and sound: all made by an AI agent."), 16, Color(Palette.TEXT_DIM, 0.8))
 	footer.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	footer.position.y -= 40
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

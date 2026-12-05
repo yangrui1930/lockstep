@@ -35,6 +35,7 @@ func _run() -> void:
 	_progress.data = SaveData.new()
 	_progress.current_level = 0
 	_progress.unlock_all = false
+	_progress.set_language("en")  # the checks read English text
 
 	var title: Node = await _open("res://scenes/main/main.tscn")
 	_expect(_find(title, "Play").text == "Play", "title: fresh save shows Play, not Continue")
@@ -84,6 +85,15 @@ func _run() -> void:
 	reset.pressed.emit()
 	_expect(_progress.data.best.is_empty() and SaveData.load_file(TEST_SAVE).best.is_empty(), "settings: second press erases progress on disk")
 	_expect(is_equal_approx(SaveData.load_file(TEST_SAVE).music_volume, 0.3), "settings: reset keeps the settings")
+
+	_find(settings, "Language").pressed.emit()
+	settings = await _wait_for("Settings")
+	await _wait_frames(2)
+	_expect(SaveData.load_file(TEST_SAVE).language == "zh", "settings: switching language is saved")
+	_expect(settings != null and _find(settings, "Language").text == "中文" and _find(settings, "Reset").text == "清除进度", "settings: the screen reloads in Chinese")
+	title = await _open("res://scenes/main/main.tscn")
+	_expect(_find(title, "Levels").text == "选关", "title: menu is in Chinese after the switch")
+	_progress.set_language("en")
 
 	var credits: Node = await _open("res://scenes/credits/credits.tscn")
 	_expect((_find(credits, "License") as Label).text.contains("Godot"), "credits: Godot license text shown")

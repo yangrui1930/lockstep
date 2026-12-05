@@ -17,6 +17,8 @@ var sfx_volume: float = 0.8
 var fullscreen: bool = false
 ## Write a local play log (user://playlog.jsonl) used to tune level order.
 var record_play: bool = true
+## "auto" (follow the system), "en" or "zh".
+var language: String = "auto"
 
 
 func is_solved(id: String) -> bool:
@@ -71,6 +73,7 @@ func to_dict() -> Dictionary:
 			"sfx_volume": sfx_volume,
 			"fullscreen": fullscreen,
 			"record_play": record_play,
+			"language": language,
 		},
 	}
 
@@ -97,6 +100,8 @@ static func from_dict(d: Variant) -> RefCounted:
 		s.sfx_volume = _volume(st.get("sfx_volume"), s.sfx_volume)
 		if typeof(st.get("fullscreen")) == TYPE_BOOL:
 			s.fullscreen = st["fullscreen"]
+		if typeof(st.get("language")) == TYPE_STRING:
+			s.language = st["language"]
 		if typeof(st.get("record_play")) == TYPE_BOOL:
 			s.record_play = st["record_play"]
 	return s

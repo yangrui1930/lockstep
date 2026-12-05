@@ -3,10 +3,14 @@ extends Control
 ## applied and saved at once (Progress autoload).
 
 const UI = preload("res://scripts/ui/ui.gd")
+const I18n = preload("res://scripts/core/i18n.gd")
 const Palette = preload("res://scenes/game/palette.gd")
 
 const RESET_TEXT := "Reset progress"
 const RESET_CONFIRM := "Press again to erase all progress"
+
+## Set before reloading the screen after a language switch, so focus stays on it.
+static var _focus_language: bool = false
 
 var _reset: Button
 var _first: Control
@@ -14,7 +18,7 @@ var _first: Control
 
 func _ready() -> void:
 	var box: VBoxContainer = UI.screen(self, 18)
-	var title: Label = UI.label("SETTINGS", 44, Palette.TEXT)
+	var title: Label = UI.label(tr("SETTINGS"), 44, Palette.TEXT)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 
@@ -23,11 +27,11 @@ func _ready() -> void:
 	grid.add_theme_constant_override("h_separation", 28)
 	grid.add_theme_constant_override("v_separation", 18)
 	box.add_child(grid)
-	_add_slider(grid, "Master volume", "master", Progress.data.master_volume)
-	_add_slider(grid, "Music", "music", Progress.data.music_volume)
-	_add_slider(grid, "Sound effects", "sfx", Progress.data.sfx_volume)
+	_add_slider(grid, tr("Master volume"), "master", Progress.data.master_volume)
+	_add_slider(grid, tr("Music"), "music", Progress.data.music_volume)
+	_add_slider(grid, tr("Sound effects"), "sfx", Progress.data.sfx_volume)
 
-	grid.add_child(UI.label("Fullscreen", 22))
+	grid.add_child(UI.label(tr("Fullscreen"), 22))
 	var fullscreen := CheckButton.new()
 	fullscreen.name = "Fullscreen"
 	fullscreen.button_pressed = Progress.data.fullscreen
@@ -36,7 +40,7 @@ func _ready() -> void:
 		Progress.set_fullscreen(on))
 	grid.add_child(fullscreen)
 
-	grid.add_child(UI.label("Save play data\n(local file, for tuning levels)", 18))
+	grid.add_child(UI.label(tr("Save play data\n(local file, for tuning levels)"), 18))
 	var record := CheckButton.new()
 	record.name = "RecordPlay"
 	record.button_pressed = Progress.data.record_play
@@ -46,12 +50,25 @@ func _ready() -> void:
 		Progress.set_record_play(on))
 	grid.add_child(record)
 
+	if not OS.has_feature("web"):
+		grid.add_child(UI.label(tr("Language"), 22))
+		var lang := Button.new()
+		lang.name = "Language"
+		lang.text = I18n.NAMES[Progress.language()]
+		lang.custom_minimum_size = Vector2(140, 0)
+		lang.size_flags_horizontal = Control.SIZE_SHRINK_END
+		lang.pressed.connect(_on_language_pressed)
+		lang.focus_entered.connect(func() -> void: Audio.play("ui_move", -6.0))
+		grid.add_child(lang)
+		if _focus_language:
+			_first = lang
+
 	_reset = Button.new()
 	_reset.name = "Reset"
-	_reset.text = RESET_TEXT
+	_reset.text = tr(RESET_TEXT)
 	_reset.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_reset.pressed.connect(_on_reset_pressed)
-	_reset.focus_exited.connect(func() -> void: _reset.text = RESET_TEXT)
+	_reset.focus_exited.connect(func() -> void: _reset.text = tr(RESET_TEXT))
 	box.add_child(_reset)
 
 	var back: Button = UI.back_button(func() -> void: UI.go(self, UI.TITLE))
@@ -80,14 +97,23 @@ func _add_slider(grid: GridContainer, text: String, which: String, value: float)
 		_first = slider
 
 
+func _on_language_pressed() -> void:
+	var codes: PackedStringArray = I18n.LANGUAGES
+	var next: String = codes[(codes.find(Progress.language()) + 1) % codes.size()]
+	Audio.play("ui_select")
+	Progress.set_language(next)
+	_focus_language = true
+	UI.go(self, UI.SETTINGS)  # rebuild so every label is in the new language
+
+
 func _on_reset_pressed() -> void:
-	if _reset.text == RESET_TEXT:
+	if _reset.text == tr(RESET_TEXT):
 		Audio.play("ui_select")
-		_reset.text = RESET_CONFIRM
+		_reset.text = tr(RESET_CONFIRM)
 		return
 	Progress.reset_progress()
 	Audio.play("fail")
-	_reset.text = "Progress erased"
+	_reset.text = tr("Progress erased")
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -157,12 +157,12 @@ func _build() -> void:
 	add_child(hud)
 	_title_label = _make_label(hud, 30, Palette.TEXT)
 	_mirror_label = _make_label(hud, 18, Palette.PIECE_B)
-	_mirror_label.text = "MIRROR  ·  the diamond moves left when you press right"
+	_mirror_label.text = tr("MIRROR  ·  the diamond moves left when you press right")
 	_mirror_label.visible = level.mirror
 	_moves_label = _make_label(hud, 26, Palette.TEXT)
 	_moves_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_hint_label = _make_label(hud, 17, Palette.TEXT_DIM)
-	_hint_label.text = "ARROWS / WASD  move both     Z  undo     R  restart     H  hint     ESC  pause"
+	_hint_label.text = tr("ARROWS / WASD  move both     Z  undo     R  restart     H  hint     ESC  pause")
 	_message_label = _make_label(hud, 22, Palette.ACCENT)
 	_message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -192,16 +192,16 @@ func _build_pause() -> void:
 	box.add_theme_constant_override("separation", 12)
 	box.custom_minimum_size = Vector2(300, 0)
 	panel.add_child(box)
-	var title: Label = UI.label("PAUSED", 36, Palette.TEXT)
+	var title: Label = UI.label(tr("PAUSED"), 36, Palette.TEXT)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
-	_pause_resume = UI.button("Resume", _set_paused.bind(false))
+	_pause_resume = UI.button(tr("Resume"), _set_paused.bind(false))
 	box.add_child(_pause_resume)
-	box.add_child(UI.button("Restart level", func() -> void:
+	box.add_child(UI.button(tr("Restart level"), func() -> void:
 		_set_paused(false)
 		_do(&"restart")))
-	box.add_child(UI.button("Level select", func() -> void: UI.go(self, UI.LEVELS)))
-	box.add_child(UI.back_button(_exit_to_menu, "Main menu"))
+	box.add_child(UI.button(tr("Level select"), func() -> void: UI.go(self, UI.LEVELS)))
+	box.add_child(UI.back_button(_exit_to_menu, tr("Main menu")))
 
 
 func _set_paused(on: bool) -> void:
@@ -382,7 +382,7 @@ func _show_hint() -> void:
 		return
 	var d: int = _hint.next_move(session.a, session.b)
 	if d < 0:
-		_message_label.text = "No way to win from here.   Z  undo     R  restart"
+		_message_label.text = tr("No way to win from here.   Z  undo     R  restart")
 		_message_label.add_theme_color_override("font_color", Palette.PIT_RIM)
 		Audio.play("bump")
 		return
@@ -395,7 +395,7 @@ func _show_hint() -> void:
 	if not (r.bumped_b or r.blocked_b):
 		list.append([_board.cell_center(session.b), Vector2(Level.DIR_VECTORS[r.dir_b]), Palette.PIECE_B])
 	_hint_arrows.show_arrows(list, _tile)
-	_message_label.text = "HINT   press %s" % ["UP", "RIGHT", "DOWN", "LEFT"][d]
+	_message_label.text = tr("HINT   press %s") % [tr("UP"), tr("RIGHT"), tr("DOWN"), tr("LEFT")][d]
 	_message_label.add_theme_color_override("font_color", Palette.ACCENT)
 	Audio.play("ui_select")
 
@@ -639,25 +639,25 @@ func _play_step_sounds(r: Rules.StepResult, groups_before: int, doors_before: in
 # ---------------------------------------------------------------- HUD and flow
 
 func _refresh() -> void:
-	_title_label.text = "%s   %s" % [level.id, level.title]
+	_title_label.text = "%s   %s" % [level.id, tr(level.title)]
 	var par_text: String = str(level.par) if level.par >= 0 else "?"
-	var text: String = "MOVES %d   /   PAR %s" % [session.moves, par_text]
+	var text: String = tr("MOVES %d   /   PAR %s") % [session.moves, par_text]
 	var record: Variant = Progress.data.best.get(level.id)
 	if record != null:
-		text += "   ·   YOUR BEST %d" % record
+		text += tr("   ·   YOUR BEST %d") % record
 	_moves_label.text = text
 	_moves_label.add_theme_color_override("font_color", Palette.TEXT if session.moves <= level.par else Palette.TEXT_DIM)
 	_win_panel.visible = won
 	if won:
 		if _hinted:
-			_win_title.text = "SOLVED"
-			_win_detail.text = "Solved with a hint. Solve it without one for the gold mark.\nENTER  next level      R  try again      ESC  levels"
+			_win_title.text = tr("SOLVED")
+			_win_detail.text = tr("Solved with a hint. Solve it without one for the gold mark.\nENTER  next level      R  try again      ESC  levels")
 		elif session.moves <= level.par:
-			_win_title.text = "PERFECT"
-			_win_detail.text = "Solved in %d moves, the best possible.\nENTER  next level      Z  undo      ESC  levels" % session.moves
+			_win_title.text = tr("PERFECT")
+			_win_detail.text = tr("Solved in %d moves, the best possible.\nENTER  next level      Z  undo      ESC  levels") % session.moves
 		else:
-			_win_title.text = "SOLVED"
-			_win_detail.text = "%d moves. It can be done in %d.\nENTER  next level      R  try again      ESC  levels" % [session.moves, level.par]
+			_win_title.text = tr("SOLVED")
+			_win_detail.text = tr("%d moves. It can be done in %d.\nENTER  next level      R  try again      ESC  levels") % [session.moves, level.par]
 		_layout_win_panel()
 
 

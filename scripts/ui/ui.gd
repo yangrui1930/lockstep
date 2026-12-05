@@ -189,9 +189,9 @@ static func screen(root: Control, separation: int = 14) -> VBoxContainer:
 	return box
 
 
-static func back_button(on_pressed: Callable, text: String = "Back") -> Button:
+static func back_button(on_pressed: Callable, text: String = "") -> Button:
 	var b := Button.new()
-	b.text = text
+	b.text = text if text != "" else TranslationServer.translate("Back")
 	b.pressed.connect(func() -> void:
 		Audio.play("ui_back")
 		on_pressed.call())

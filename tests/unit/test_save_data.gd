@@ -88,8 +88,10 @@ func test_clean_best_and_record_play_round_trip() -> void:
 	s.record("1-1", 8, true)
 	s.record("1-2", 7)
 	s.record_play = false
+	s.language = "zh"
 	var back = SaveData.from_json(s.to_json())
 	assert_false(back.clean_best.has("1-1"))
 	assert_eq(back.clean_best["1-2"], 7)
 	assert_eq(back.best["1-1"], 8)
 	assert_false(back.record_play)
+	assert_eq(back.language, "zh")
