@@ -1,6 +1,6 @@
 # 素材来源
 
-**本项目的全部素材都由代码生成，没有下载、拷贝或购买任何外部素材。**
+**除中文字体外，本项目的全部素材都由代码生成，没有下载、拷贝或购买任何外部素材。**
 
 | 素材 | 生成方式 |
 |---|---|
@@ -10,7 +10,8 @@
 | 图标 | 手写 SVG：`icon.svg` |
 | 音效 `assets/audio/sfx/*.wav`（15 个） | `tools/gen/audio.py`：方波、三角波、噪声和包络，Python 标准库 `wave` 写出 |
 | 音乐 `assets/audio/music/loop.wav` | 同一脚本：84 BPM、四和弦循环，低音 / 琶音 / 铺底 / 镲 / 主旋律，首尾无缝 |
-| 字体 | Godot 内置默认字体，没有额外字体文件；中文由系统字体回退显示（桌面版），网页版因此只有英文 |
+| 字体（英文） | Godot 内置默认字体 |
+| 字体（中文）`assets/fonts/NotoSansSC-Medium-subset.otf` | **唯一的外部素材**：Noto Sans SC Medium，来自 [notofonts/noto-cjk](https://github.com/notofonts/noto-cjk)（`Sans/SubsetOTF/SC/`），SIL Open Font License 1.1（全文 `assets/fonts/OFL.txt`）。用 `tools/gen/subset_font.py`（需要 fonttools）只保留 `data/i18n/zh.txt` 用到的字，8.3 MB → 62 KB。用户批准后下载（决策 0007） |
 | 中文界面文字 | `data/i18n/zh.txt`，由 Agent 翻译 |
 | 关卡 | `data/levels/*.txt`：每个世界第 1 关手搭，其余由 `tools/gen/levelgen.py` 搜索、人工挑选 |
 

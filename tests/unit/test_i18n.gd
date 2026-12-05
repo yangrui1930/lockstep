@@ -82,12 +82,38 @@ func test_parse_table() -> void:
 
 
 func test_resolve() -> void:
-	assert_eq(I18n.resolve("auto", "zh_CN", false), "zh")
-	assert_eq(I18n.resolve("auto", "en_US", false), "en")
-	assert_eq(I18n.resolve("en", "zh_CN", false), "en")
-	assert_eq(I18n.resolve("zh", "en_US", false), "zh")
-	assert_eq(I18n.resolve("zh", "zh_CN", true), "en", "web is always English")
-	assert_eq(I18n.resolve("bogus", "fr", false), "en")
+	assert_eq(I18n.resolve("auto", "zh_CN"), "zh")
+	assert_eq(I18n.resolve("auto", "zh-TW"), "zh")
+	assert_eq(I18n.resolve("auto", "en_US"), "en")
+	assert_eq(I18n.resolve("en", "zh_CN"), "en")
+	assert_eq(I18n.resolve("zh", "en_US"), "zh")
+	assert_eq(I18n.resolve("bogus", "fr"), "en")
+
+
+## The bundled font is a subset; a new character in zh.txt needs
+## tools/gen/subset_font.py rerun, or it would fall back to boxes on the web.
+func test_cjk_font_covers_every_chinese_character() -> void:
+	var font: Font = load(I18n.CJK_FONT)
+	assert_true(font != null, "cannot load " + I18n.CJK_FONT)
+	if font == null:
+		return
+	var missing: PackedStringArray = []
+	for text in _zh().values():
+		for i in text.length():
+			var c: int = text.unicode_at(i)
+			if c > 0x7F and not font.has_char(c) and not missing.has(String.chr(c)):
+				missing.append(String.chr(c))
+	assert_true(missing.is_empty(), "font lacks: %s (rerun tools/gen/subset_font.py)" % "".join(missing))
+
+
+func test_install_adds_the_fallback() -> void:
+	I18n.install()
+	I18n.install()
+	var count := 0
+	for f in ThemeDB.fallback_font.fallbacks:
+		if f.resource_path == I18n.CJK_FONT:
+			count += 1
+	assert_eq(count, 1, "the Chinese font is a fallback of the default font, once")
 
 
 func test_translation_object() -> void:

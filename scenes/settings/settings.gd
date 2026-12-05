@@ -50,18 +50,17 @@ func _ready() -> void:
 		Progress.set_record_play(on))
 	grid.add_child(record)
 
-	if not OS.has_feature("web"):
-		grid.add_child(UI.label(tr("Language"), 22))
-		var lang := Button.new()
-		lang.name = "Language"
-		lang.text = I18n.NAMES[Progress.language()]
-		lang.custom_minimum_size = Vector2(140, 0)
-		lang.size_flags_horizontal = Control.SIZE_SHRINK_END
-		lang.pressed.connect(_on_language_pressed)
-		lang.focus_entered.connect(func() -> void: Audio.play("ui_move", -6.0))
-		grid.add_child(lang)
-		if _focus_language:
-			_first = lang
+	grid.add_child(UI.label(tr("Language"), 22))
+	var lang := Button.new()
+	lang.name = "Language"
+	lang.text = I18n.NAMES[Progress.language()]
+	lang.custom_minimum_size = Vector2(140, 0)
+	lang.size_flags_horizontal = Control.SIZE_SHRINK_END
+	lang.pressed.connect(_on_language_pressed)
+	lang.focus_entered.connect(func() -> void: Audio.play("ui_move", -6.0))
+	grid.add_child(lang)
+	if _focus_language:
+		_first = lang
 
 	_reset = Button.new()
 	_reset.name = "Reset"

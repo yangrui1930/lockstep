@@ -3,14 +3,16 @@ extends RefCounted
 ## come from data/i18n/<code>.txt, one "English<TAB>translation" pair per line,
 ## with \n for line breaks and # for comments.
 ##
-## The web build stays English: the built-in font has no Chinese glyphs and a
-## browser page can't reach system fonts (decision 0007). Desktop builds fall
-## back to the system's Chinese font.
+## The built-in font has no Chinese glyphs, so a subset of Noto Sans SC is
+## added as its fallback (decision 0007). Without it the web build would show
+## boxes: a browser page can't reach system fonts.
 
 const LANGUAGES: PackedStringArray = ["en", "zh"]
 ## Shown on the language switch, always in their own language.
 const NAMES := {"en": "English", "zh": "中文"}
 const TABLE_DIR := "res://data/i18n/"
+## Only the characters data/i18n/zh.txt uses; regenerate with tools/gen/subset_font.py.
+const CJK_FONT := "res://assets/fonts/NotoSansSC-Medium-subset.otf"
 
 
 static func parse_table(text: String) -> Dictionary:
@@ -33,18 +35,23 @@ static func make_translation(table: Dictionary, locale: String) -> Translation:
 	return t
 
 
-## The language to show: a saved choice wins; "auto" follows the OS locale.
-## Web builds are always English (no Chinese font there).
-static func resolve(setting: String, os_locale: String, is_web: bool) -> String:
-	if is_web:
-		return "en"
+## The language to show: a saved choice wins; "auto" follows the OS (or
+## browser) locale.
+static func resolve(setting: String, os_locale: String) -> String:
 	if LANGUAGES.has(setting):
 		return setting
 	return "zh" if os_locale.to_lower().begins_with("zh") else "en"
 
 
-## Loads every non-English table into the TranslationServer once.
+## Loads every non-English table into the TranslationServer and gives the
+## default font a Chinese fallback. Call once at startup.
 static func install() -> void:
+	var cjk: Font = load(CJK_FONT)
+	var base: Font = ThemeDB.fallback_font
+	if cjk != null and base != null and not base.fallbacks.has(cjk):
+		var chain: Array[Font] = base.fallbacks
+		chain.append(cjk)
+		base.fallbacks = chain
 	for code in LANGUAGES:
 		if code == "en":
 			continue

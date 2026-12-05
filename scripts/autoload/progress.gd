@@ -117,7 +117,7 @@ var _lang_override: String = ""
 ## The language actually shown ("en" or "zh").
 func language() -> String:
 	var setting: String = _lang_override if _lang_override != "" else data.language
-	return I18n.resolve(setting, OS.get_locale(), OS.has_feature("web"))
+	return I18n.resolve(setting, OS.get_locale())
 
 
 func apply_language() -> void:
