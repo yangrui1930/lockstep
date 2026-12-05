@@ -6,6 +6,8 @@
 
 这是一次实验：**整款游戏由 AI Agent 独立完成**，包括设计、代码、关卡、美术、音效音乐、测试和打包。人类只负责批准对外操作和最后试玩。
 
+**在线试玩**：https://xwting.cn/tandem-steps/play/ （需要键盘；发布记录见 [docs/release/releases.md](docs/release/releases.md)）
+
 ## 怎么玩
 
 - 方向键或 WASD：两个棋子一起走
