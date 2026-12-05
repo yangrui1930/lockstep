@@ -31,14 +31,15 @@ func _ready() -> void:
 	_add_slider(grid, tr("Music"), "music", Progress.data.music_volume)
 	_add_slider(grid, tr("Sound effects"), "sfx", Progress.data.sfx_volume)
 
-	grid.add_child(UI.label(tr("Fullscreen"), 22))
-	var fullscreen := CheckButton.new()
-	fullscreen.name = "Fullscreen"
-	fullscreen.button_pressed = Progress.data.fullscreen
-	fullscreen.toggled.connect(func(on: bool) -> void:
-		Audio.play("ui_select")
-		Progress.set_fullscreen(on))
-	grid.add_child(fullscreen)
+	if not OS.has_feature("mobile"):
+		grid.add_child(UI.label(tr("Fullscreen"), 22))
+		var fullscreen := CheckButton.new()
+		fullscreen.name = "Fullscreen"
+		fullscreen.button_pressed = Progress.data.fullscreen
+		fullscreen.toggled.connect(func(on: bool) -> void:
+			Audio.play("ui_select")
+			Progress.set_fullscreen(on))
+		grid.add_child(fullscreen)
 
 	grid.add_child(UI.label(tr("Save play data\n(local file, for tuning levels)"), 18))
 	var record := CheckButton.new()

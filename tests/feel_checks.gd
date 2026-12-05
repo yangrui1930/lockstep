@@ -50,6 +50,7 @@ func _run() -> void:
 	await _check_door()
 	await _check_hint()
 	await _check_dead_end_hint()
+	await _check_touch()
 
 	for e in catcher.take():
 		_fail("runtime error: " + e)
@@ -238,7 +239,74 @@ func _check_dead_end_hint() -> void:
 	await _close(game)
 
 
+func _check_touch() -> void:
+	# Loaded at run time: ui.gd uses the Audio autoload, which a preload at the
+	# top of a -s script would compile before autoloads exist (agent-mistakes).
+	var ui: GDScript = load("res://scripts/ui/ui.gd")
+	ui.force_touch = true
+	var game: Node = await _open("par 4\n" + WALK)
+	var bar: Node = game.find_child("TouchBar", true, false)
+	_expect(bar != null and bar.visible, "touch: the button bar is shown")
+	_expect(game._hint_label.text.begins_with("SWIPE"), "touch: the hint line says to swipe (%s)" % game._hint_label.text)
+	await _swipe(Vector2(300, 300), Vector2(420, 310))
+	await _settle(game)
+	_expect(game.session.moves == 1 and game.session.a == game.level.start_a + 1, "touch: a right swipe moves both pieces right")
+	await _swipe(Vector2(300, 300), Vector2(310, 305))
+	await _settle(game)
+	_expect(game.session.moves == 1, "touch: a short drag is not a move")
+	(bar.get_node("Undo") as Button).button_down.emit()
+	(bar.get_node("Undo") as Button).button_up.emit()
+	_expect(game.session.moves == 0, "touch: the Undo button undoes")
+	(bar.get_node("Hint") as Button).pressed.emit()
+	_expect(game._hint_arrows.visible, "touch: the Hint button shows a hint")
+	for k in 4:
+		await _swipe(Vector2(300, 300), Vector2(300 + 80, 300))
+		await _settle(game)
+	_expect(game.won, "touch: four right swipes win the walk level")
+	var buttons: Node = game.find_child("WinButtons", true, false)
+	_expect(buttons != null and buttons.is_visible_in_tree(), "touch: the win panel has buttons")
+	_expect(not game._win_detail.text.contains("ENTER"), "touch: the win panel shows no key hints")
+	(buttons.get_node("Retry") as Button).pressed.emit()
+	_expect(not game.won and game.session.moves == 0, "touch: Try again restarts the level")
+	root.get_node("Progress").notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await process_frame
+	await process_frame
+	_expect(game._pause_layer.visible, "Android back key: pauses the game")
+	root.get_node("Progress").notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await process_frame
+	await process_frame
+	_expect(not game._pause_layer.visible, "Android back key: a second press resumes")
+	(bar.get_node("Pause") as Button).pressed.emit()
+	_expect(game._pause_layer.visible, "touch: the Pause button pauses")
+	await _close(game)
+	ui.force_touch = false
+
+
 # ------------------------------------------------------------------ helpers
+
+## from/to are viewport coordinates. Input events arrive in window coordinates
+## and are stretched into the viewport (20x in headless runs), so convert first.
+func _swipe(from: Vector2, to: Vector2) -> void:
+	var to_window: Transform2D = root.get_final_transform()
+	from = to_window * from
+	to = to_window * to
+	var down := InputEventScreenTouch.new()
+	down.position = from
+	down.pressed = true
+	Input.parse_input_event(down)
+	await process_frame
+	for i in 4:
+		var drag := InputEventScreenDrag.new()
+		drag.position = from.lerp(to, (i + 1) / 4.0)
+		drag.relative = (to - from) / 4.0
+		Input.parse_input_event(drag)
+		await process_frame
+	var up := InputEventScreenTouch.new()
+	up.position = to
+	up.pressed = false
+	Input.parse_input_event(up)
+	await process_frame
+
 
 func _open(map: String) -> Node:
 	var parsed = LevelParser.parse("level t-1 Test\n" + map + "\n")

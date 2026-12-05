@@ -4,6 +4,7 @@
 # UI
 TANDEM STEPS	齐 步
 one set of arrow keys  ·  two pieces  ·  both must reach home	一套方向键  ·  两个棋子  ·  都要回到家
+one swipe  ·  two pieces  ·  both must reach home	一次滑动  ·  两个棋子  ·  都要回到家
 Play	开始
 Continue   %s	继续   %s
 Levels	选关
@@ -29,6 +30,7 @@ Progress erased	进度已清除
 Godot Engine license	Godot 引擎许可证
 UP / DOWN  scroll	上 / 下  滚动
 MIRROR  ·  the diamond moves left when you press right	镜像  ·  按右键时，菱形向左走
+MIRROR  ·  the diamond moves left when you swipe right	镜像  ·  向右滑时，菱形向左走
 ARROWS / WASD  move both     Z  undo     R  restart     H  hint     ESC  pause	方向键 / WASD  两个一起走     Z  撤销     R  重来     H  提示     ESC  暂停
 PAUSED	暂停
 Resume	继续
@@ -45,9 +47,18 @@ MOVES %d   /   PAR %s	步数 %d   /   最佳 %s
    ·   YOUR BEST %d	   ·   你的纪录 %d
 SOLVED	过关
 PERFECT	完美
-Solved in %d moves, the best possible.\nENTER  next level      Z  undo      ESC  levels	%d 步过关，已是最少步数。\n回车  下一关      Z  撤销      ESC  选关
-Solved with a hint. Solve it without one for the gold mark.\nENTER  next level      R  try again      ESC  levels	用了提示过关。不用提示过关可得金色标记。\n回车  下一关      R  再试一次      ESC  选关
-%d moves. It can be done in %d.\nENTER  next level      R  try again      ESC  levels	用了 %d 步，最少只要 %d 步。\n回车  下一关      R  再试一次      ESC  选关
+Solved in %d moves, the best possible.	%d 步过关，已是最少步数。
+Solved with a hint. Solve it without one for the gold mark.	用了提示过关。不用提示过关可得金色标记。
+%d moves. It can be done in %d.	用了 %d 步，最少只要 %d 步。
+ENTER  next level      R  try again      ESC  levels	回车  下一关      R  再试一次      ESC  选关
+ENTER  next level      Z  undo      ESC  levels	回车  下一关      Z  撤销      ESC  选关
+SWIPE anywhere to move both pieces	在任意位置滑动，两个棋子一起走
+Undo	撤销
+Restart	重来
+Hint	提示
+Pause	暂停
+Next level	下一关
+Try again	再试一次
 
 # Worlds
 Lockstep	齐步

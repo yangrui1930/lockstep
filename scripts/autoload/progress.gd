@@ -131,6 +131,20 @@ func set_language(code: String) -> void:
 	save()
 
 
+## Android's back key (application/config/quit_on_go_back is off) acts like
+## Esc: every screen already handles the pause action. The title screen quits.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		var ev := InputEventAction.new()
+		ev.action = &"pause"
+		ev.pressed = true
+		Input.parse_input_event(ev)
+		var up := InputEventAction.new()
+		up.action = &"pause"
+		up.pressed = false
+		Input.parse_input_event.call_deferred(up)
+
+
 func set_fullscreen(on: bool) -> void:
 	data.fullscreen = on
 	apply_settings()
@@ -141,7 +155,9 @@ func apply_settings() -> void:
 	Audio.set_volume(&"Master", data.master_volume)
 	Audio.set_volume(&"Music", data.music_volume)
 	Audio.set_volume(&"SFX", data.sfx_volume)
-	if DisplayServer.get_name() != "headless":
+	# Phones run in immersive full screen (export option); switching to windowed
+	# would bring the status bar back, and Settings hides the toggle there.
+	if DisplayServer.get_name() != "headless" and not OS.has_feature("mobile"):
 		var want: Window.Mode = Window.MODE_FULLSCREEN if data.fullscreen else Window.MODE_WINDOWED
 		if get_window().mode != want and not (want == Window.MODE_WINDOWED and get_window().mode == Window.MODE_MAXIMIZED):
 			get_window().mode = want

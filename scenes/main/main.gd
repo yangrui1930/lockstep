@@ -58,7 +58,8 @@ func _ready() -> void:
 	title.add_theme_constant_override("outline_size", 10)
 	title.add_theme_color_override("font_outline_color", Color(Palette.WALL_LINE, 0.35))
 	box.add_child(title)
-	var tagline: Label = UI.label(tr("one set of arrow keys  ·  two pieces  ·  both must reach home"), 20, Palette.TEXT_DIM)
+	var tag_text: String = tr("one swipe  ·  two pieces  ·  both must reach home") if UI.touch_mode() else tr("one set of arrow keys  ·  two pieces  ·  both must reach home")
+	var tagline: Label = UI.label(tag_text, 20, Palette.TEXT_DIM)
 	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(tagline)
 	box.add_child(TitleArt.new())
@@ -78,7 +79,7 @@ func _ready() -> void:
 		var b: Button = UI.button(item[1], func() -> void: UI.go(self, path))
 		b.name = item[0]
 		buttons.add_child(b)
-	if not OS.has_feature("web"):
+	if not OS.has_feature("web") and not OS.has_feature("mobile"):
 		var quit: Button = UI.back_button(func() -> void: get_tree().quit(), tr("Quit"))
 		quit.name = "Quit"
 		buttons.add_child(quit)
@@ -91,6 +92,12 @@ func _ready() -> void:
 	add_child(footer)
 	Audio.play_music()
 	play.grab_focus.call_deferred()
+
+
+func _notification(what: int) -> void:
+	# Android back key on the title screen leaves the game.
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		get_tree().quit()
 
 
 func _on_play() -> void:

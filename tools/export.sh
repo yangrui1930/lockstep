@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Export the macOS, Windows, Linux and Web builds into build/, then check the macOS build:
+# Export the macOS, Windows, Linux, Android and Web builds into build/, then check the macOS build:
 # unzip it, run the exported app headless with --verify-world=1 (plays every
 # world-1 level with the solver's solution through the real game scene).
 #   tools/export.sh  -> build/macos/TandemSteps.zip, build/windows/TandemSteps-windows.zip,
-#                       build/linux/TandemSteps-linux.tar.gz,
+#                       build/linux/TandemSteps-linux.tar.gz, build/android/TandemSteps.apk,
 #                       build/web/index.html
 # The Windows and Linux binaries can't run here; each embedded pack is checked by loading it
 # into the local engine (--main-pack) and clearing world 1 the same way.
+# Android is skipped unless the local signing key exists (never committed; see
+# docs/release/android.md); tools/android_check.sh runs the APK in an emulator.
 # Needs the Godot export templates for this engine version, in
 #   ~/Library/Application Support/Godot/export_templates/<version>/
 # The web build is checked separately in a browser: serve build/web and open
@@ -24,9 +26,9 @@ fi
 cd "$PROJECT_ROOT"
 # build/ lives inside the project: without .gdignore Godot would import the
 # exported PNGs and pack them into the next export.
-mkdir -p build/macos build/web build/windows build/linux
+mkdir -p build/macos build/web build/windows build/linux build/android
 touch build/.gdignore
-rm -rf build/macos/* build/web/* build/windows/* build/linux/*
+rm -rf build/macos/* build/web/* build/windows/* build/linux/* build/android/*
 "$GODOT" --headless --path . --import >/dev/null 2>&1 || true
 
 echo "== export macOS"
@@ -35,6 +37,16 @@ echo "== export Windows"
 "$GODOT" --headless --path . --export-release "Windows" build/windows/TandemSteps.exe
 echo "== export Linux"
 "$GODOT" --headless --path . --export-release "Linux" build/linux/TandemSteps.x86_64
+android_env="${TANDEMSTEPS_ANDROID_ENV:-$HOME/.android/tandemsteps-release.env}"
+if [[ -f "$android_env" ]]; then
+  echo "== export Android"
+  # GODOT_ANDROID_KEYSTORE_RELEASE_{PATH,USER,PASSWORD}; Godot reads them itself.
+  set -a; source "$android_env"; set +a
+  "$GODOT" --headless --path . --export-release "Android" build/android/TandemSteps.apk
+  rm -f build/android/TandemSteps.apk.idsig
+else
+  echo "== skip Android: no signing key at $android_env"
+fi
 echo "== export Web"
 "$GODOT" --headless --path . --export-release "Web" build/web/index.html
 
@@ -67,4 +79,18 @@ chmod +x build/linux/TandemSteps/TandemSteps.x86_64
 cp assets/fonts/OFL.txt build/linux/TandemSteps/OFL-NotoSansSC.txt
 COPYFILE_DISABLE=1 tar --uid 0 --gid 0 --uname root --gname root -czf build/linux/TandemSteps-linux.tar.gz -C build/linux TandemSteps
 
+if [[ -f build/android/TandemSteps.apk ]]; then
+  echo "== verify Android APK: signature and game files"
+  sdk="${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}"
+  export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home}"
+  apksigner="$(ls -d "$sdk"/build-tools/*/ | sort -V | tail -1)apksigner"
+  "$apksigner" verify build/android/TandemSteps.apk || { echo "export.sh: APK signature does not verify" >&2; exit 1; }
+  listing="$(unzip -l build/android/TandemSteps.apk)"
+  for f in assets/data/levels/world5.txt assets/data/i18n/zh.txt assets/assets/fonts/NotoSansSC-Medium-subset.otf.import lib/arm64-v8a/; do
+    echo "$listing" | grep -q "$f" || { echo "export.sh: APK lacks $f" >&2; exit 1; }
+  done
+  echo "VERIFY Android APK: signed, game files present"
+fi
+
+ls -lh build/android/TandemSteps.apk 2>/dev/null || true
 ls -lh build/macos/TandemSteps.zip build/windows/TandemSteps-windows.zip build/linux/TandemSteps-linux.tar.gz build/web/

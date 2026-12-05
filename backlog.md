@@ -22,6 +22,13 @@ Agent 自己写卡、自己验收（见 AGENTS.md"工作方式"）。新卡加�
 
 ## 已完成
 
+### T-014 触屏操作和 Android 包
+- 目标：手机上能玩，并导出 Android 包
+- 验收：滑动移动、按钮栏、过关按钮、返回键都有自动检查 ✅（feel_checks 新增 13 项）；`tools/export.sh` 导出签名的 APK，并校验签名和关键文件 ✅；模拟器上实际玩通 1-1（完美）并进入 1-2，返回键暂停，标题界面返回退出，中文正常，无脚本错误 ✅（`tools/android_check.sh`）
+- 没验证：真机、滑动手感、刘海屏安全区
+- 不做：竖屏布局，Google Play 上架（AAB、开发者账号）
+- 状态：done（2026-12-05；决策 0008）
+
 ### T-013 Linux 包
 - 目标：从这台 Mac 导出 Linux 包
 - 验收：`tools/export.sh` 一并导出 `build/linux/TandemSteps-linux.tar.gz` ✅（28 MB，x86_64 ELF，内嵌数据包，tar 保留可执行权限，文件属主写成 root 而不是本机用户名）；内嵌数据包载入本机引擎能通关第一世界 8/8 ✅

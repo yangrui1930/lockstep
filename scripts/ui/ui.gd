@@ -5,6 +5,13 @@ extends RefCounted
 const Palette = preload("res://scenes/game/palette.gd")
 
 static var _theme: Theme
+## --touch forces the touch layout on desktop (screenshots, tests).
+static var force_touch: bool = false
+
+
+## Touch layout: swipe to move, on-screen buttons instead of key hints.
+static func touch_mode() -> bool:
+	return force_touch or DisplayServer.is_touchscreen_available()
 
 
 static func theme() -> Theme:

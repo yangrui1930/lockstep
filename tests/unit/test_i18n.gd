@@ -27,6 +27,7 @@ func _used_keys() -> Dictionary:
 	var settings: Dictionary = _consts("res://scenes/settings/settings.gd")
 	keys[settings["RESET_TEXT"]] = "settings"
 	keys[settings["RESET_CONFIRM"]] = "settings"
+	keys[_consts("res://scenes/game/game.gd")["KEYS_HINT"]] = "game"
 	for hint in _consts("res://scenes/levels/level_select.gd")["WORLD_HINTS"]:
 		keys[hint] = "level_select"
 	for section in _consts("res://scenes/credits/credits.gd")["SECTIONS"]:

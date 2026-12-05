@@ -14,6 +14,7 @@ extends Node
 ## (autoloads get _unhandled_input last, after the current scene).
 
 const CliArgs = preload("res://scripts/core/cli_args.gd")
+const UI = preload("res://scripts/ui/ui.gd")
 const LevelLibrary = preload("res://scripts/core/level_library.gd")
 const Solver = preload("res://scripts/core/solver.gd")
 const GAME_SCENE := "res://scenes/game/game.tscn"
@@ -23,6 +24,8 @@ func _ready() -> void:
 	var args: Dictionary = CliArgs.parse(OS.get_cmdline_user_args())
 	if OS.has_feature("web"):
 		args.merge(_web_query_args())
+	if args.has("touch"):
+		UI.force_touch = true
 	if args.has("verify-world"):
 		_verify_world.call_deferred(int(args["verify-world"]))
 		return

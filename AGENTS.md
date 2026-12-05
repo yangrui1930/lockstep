@@ -66,7 +66,7 @@ tmp/                 本地输出，不提交（有 .gdignore）
 - 处处写静态类型：`var speed: float = 200.0`、`func step(dir: Vector2i) -> StepResult:`。
 - 信号名用过去式（`moved`、`level_won`）；`moved.connect(_on_moved)` 连接，`moved.emit()` 发出。
 - **游戏规则只有一份实现：`scripts/core/` 里的纯逻辑类。** 求解器、游戏场景、回放测试都调用它。节点脚本只管输入、表现，以及把两者接起来。
-- `tests/` 和 `tools/` 里被 `-s` 直接运行的脚本，用 `preload` 引用核心类，不依赖 `class_name` 全局缓存（新克隆的仓库第一次运行时缓存还不存在）。
+- `tests/` 和 `tools/` 里被 `-s` 直接运行的脚本，用 `preload` 引用核心类，不依赖 `class_name` 全局缓存（新克隆的仓库第一次运行时缓存还不存在）。但**只能 preload 不依赖 autoload 的纯逻辑类**；场景脚本、`scripts/ui/ui.gd` 这类用到 Progress/Audio 的，要在运行时 `load()`（preload 在 autoload 注册前就编译，会报 Identifier not found，见 agent-mistakes）。
 - 可调数值用 `@export` 暴露或放进常量集中定义，不要散落魔法数字。
 - 界面文字一律 `tr("English text")`（静态函数里用 `TranslationServer.translate()`），同时在 `data/i18n/zh.txt` 补中文；`tests/unit/test_i18n.gd` 会抓漏译和过期条目。测试里断言英文文字前先 `TranslationServer.set_locale("en")`（决策 0007）。
 - 不要过早抽象：没有第二个用例之前，不写通用框架、管理器或 ECS。

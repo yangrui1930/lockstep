@@ -65,6 +65,7 @@ func _ready() -> void:
 	box.add_child(license)
 
 	var hint: Label = UI.label(tr("UP / DOWN  scroll"), 16, Palette.TEXT_DIM)
+	hint.visible = not UI.touch_mode()  # touch screens drag to scroll
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	outer.add_child(hint)
 	var back: Button = UI.back_button(func() -> void: UI.go(self, UI.TITLE))

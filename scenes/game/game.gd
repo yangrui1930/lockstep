@@ -20,6 +20,9 @@ const PlayLog = preload("res://scripts/core/play_log.gd")
 const MOVE_ACTIONS: Array[StringName] = [&"move_up", &"move_right", &"move_down", &"move_left"]
 const HUD_TOP := 104.0
 const HUD_BOTTOM := 64.0
+## Touch layout: room for the button bar under the board.
+const HUD_BOTTOM_TOUCH := 150.0
+const KEYS_HINT := "ARROWS / WASD  move both     Z  undo     R  restart     H  hint     ESC  pause"
 const MAX_TILE := 76.0
 
 @export_group("Timing (seconds)")
@@ -29,6 +32,9 @@ const MAX_TILE := 76.0
 @export var swap_time: float = 0.14
 @export var repeat_delay: float = 0.22
 @export var repeat_interval: float = 0.085
+@export_group("Touch")
+## Viewport pixels a finger must travel before a swipe counts as a move.
+@export var swipe_distance: float = 36.0
 @export_group("Juice")
 ## Squash on landing: scale along the move axis (the other axis gets the inverse).
 @export var land_squash: float = 0.80
@@ -72,6 +78,12 @@ var _win_panel: PanelContainer
 var _win_title: Label
 var _win_detail: Label
 var _pause_layer: CanvasLayer
+var _touch: bool = false
+var _touch_bar: HBoxContainer
+var _swipe_index: int = -1
+var _swipe_start: Vector2 = Vector2.ZERO
+var _swipe_done: bool = false
+var _win_buttons: HBoxContainer
 var _pause_resume: Button
 
 
@@ -121,6 +133,7 @@ func _ready() -> void:
 		level_index = -1
 	session = PuzzleSession.new(level)
 	_hint = Hint.new(level)
+	_touch = UI.touch_mode()
 	Audio.play_music()
 	_build()
 	get_viewport().size_changed.connect(_layout)
@@ -157,17 +170,47 @@ func _build() -> void:
 	add_child(hud)
 	_title_label = _make_label(hud, 30, Palette.TEXT)
 	_mirror_label = _make_label(hud, 18, Palette.PIECE_B)
-	_mirror_label.text = tr("MIRROR  ·  the diamond moves left when you press right")
+	_mirror_label.text = tr("MIRROR  ·  the diamond moves left when you swipe right") if _touch else tr("MIRROR  ·  the diamond moves left when you press right")
 	_mirror_label.visible = level.mirror
 	_moves_label = _make_label(hud, 26, Palette.TEXT)
 	_moves_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_hint_label = _make_label(hud, 17, Palette.TEXT_DIM)
-	_hint_label.text = tr("ARROWS / WASD  move both     Z  undo     R  restart     H  hint     ESC  pause")
+	_hint_label.text = tr("SWIPE anywhere to move both pieces") if _touch else tr(KEYS_HINT)
 	_message_label = _make_label(hud, 22, Palette.ACCENT)
 	_message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_build_win_panel(hud)
+	if _touch:
+		_build_touch_bar(hud)
 	_build_pause()
+
+
+func _build_touch_bar(hud: CanvasLayer) -> void:
+	_touch_bar = HBoxContainer.new()
+	_touch_bar.name = "TouchBar"
+	_touch_bar.theme = UI.theme()
+	_touch_bar.add_theme_constant_override("separation", 16)
+	hud.add_child(_touch_bar)
+	var undo := _touch_button("Undo", tr("Undo"))
+	# Held down, undo repeats like the Z key.
+	undo.button_down.connect(_press.bind(&"undo"))
+	undo.button_up.connect(_release.bind(&"undo"))
+	_touch_button("Restart", tr("Restart")).pressed.connect(_do.bind(&"restart"))
+	_touch_button("Hint", tr("Hint")).pressed.connect(_do.bind(&"hint"))
+	_touch_button("Pause", tr("Pause")).pressed.connect(func() -> void:
+		Audio.play("ui_select")
+		_set_paused(true))
+
+
+func _touch_button(node_name: String, text: String) -> Button:
+	var b := Button.new()
+	b.name = node_name
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE  # a tap shouldn't leave a focus ring behind
+	b.custom_minimum_size = Vector2(150, 64)
+	b.add_theme_font_size_override("font_size", 24)
+	_touch_bar.add_child(b)
+	return b
 
 
 func _build_pause() -> void:
@@ -231,6 +274,19 @@ func _build_win_panel(hud: CanvasLayer) -> void:
 	_win_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_win_detail = _make_label(box, 19, Palette.TEXT)
 	_win_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if _touch:
+		_win_panel.theme = UI.theme()
+		_win_buttons = HBoxContainer.new()
+		_win_buttons.name = "WinButtons"
+		_win_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+		_win_buttons.add_theme_constant_override("separation", 14)
+		box.add_child(_win_buttons)
+		for item in [["Next", tr("Next level"), _next_level], ["Retry", tr("Try again"), _do.bind(&"restart")], ["Levels", tr("Level select"), func() -> void: UI.go(self, UI.LEVELS)]]:
+			var b: Button = UI.button(item[1], item[2])
+			b.name = item[0]
+			b.focus_mode = Control.FOCUS_NONE
+			b.custom_minimum_size = Vector2(170, 60)
+			_win_buttons.add_child(b)
 	_win_panel.visible = false
 	hud.add_child(_win_panel)
 
@@ -245,7 +301,7 @@ func _make_label(parent: Node, size: int, color: Color) -> Label:
 
 func _layout() -> void:
 	var view: Vector2 = get_viewport_rect().size
-	var avail := Vector2(view.x - 80.0, view.y - HUD_TOP - HUD_BOTTOM)
+	var avail := Vector2(view.x - 80.0, view.y - HUD_TOP - _hud_bottom())
 	_tile = floorf(minf(MAX_TILE, minf(avail.x / level.width, avail.y / level.height)))
 	var board_size := Vector2(level.width, level.height) * _tile
 	_board_origin = Vector2((view.x - board_size.x) * 0.5, HUD_TOP + (avail.y - board_size.y) * 0.5).floor()
@@ -258,13 +314,20 @@ func _layout() -> void:
 	_mirror_label.position = Vector2(42, 66)
 	_moves_label.position = Vector2(view.x - 760.0, 30)
 	_moves_label.size = Vector2(720, 40)
-	_message_label.position = Vector2(0, view.y - 80.0)
+	var bottom: float = view.y - (96.0 if _touch else 0.0)
+	_message_label.position = Vector2(0, bottom - 80.0)
 	_message_label.size = Vector2(view.x, 32)
-	_hint_label.position = Vector2(0, view.y - 42.0)
+	_hint_label.position = Vector2(0, bottom - 42.0)
 	_hint_label.size = Vector2(view.x, 30)
-	_win_panel.reset_size()
-	_win_panel.position = Vector2((view.x - _win_panel.size.x) * 0.5, view.y - HUD_BOTTOM - _win_panel.size.y - 8.0)
+	if _touch_bar != null:
+		_touch_bar.reset_size()
+		_touch_bar.position = Vector2((view.x - _touch_bar.size.x) * 0.5, view.y - _touch_bar.size.y - 20.0).floor()
+	_layout_win_panel()
 	_snap_views()
+
+
+func _hud_bottom() -> float:
+	return HUD_BOTTOM_TOUCH if _touch else HUD_BOTTOM
 
 
 # ---------------------------------------------------------------- input
@@ -277,6 +340,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			Audio.play("ui_back")
 			_set_paused(false)
 			get_viewport().set_input_as_handled()
+		return
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		_on_touch(event)
+		get_viewport().set_input_as_handled()
 		return
 	for action in MOVE_ACTIONS:
 		if event.is_action_pressed(action):
@@ -306,6 +373,28 @@ func _unhandled_input(event: InputEvent) -> void:
 			Audio.play("ui_select")
 			_set_paused(true)
 		get_viewport().set_input_as_handled()
+
+
+## A swipe anywhere off the buttons moves both pieces: one move per swipe,
+## in the direction the finger travelled furthest.
+func _on_touch(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed and _swipe_index < 0:
+			_swipe_index = event.index
+			_swipe_start = event.position
+			_swipe_done = false
+		elif not event.pressed and event.index == _swipe_index:
+			_swipe_index = -1
+	elif event is InputEventScreenDrag and event.index == _swipe_index and not _swipe_done:
+		var d: Vector2 = event.position - _swipe_start
+		if d.length() >= swipe_distance:
+			_swipe_done = true
+			var dir: int
+			if absf(d.x) > absf(d.y):
+				dir = 1 if d.x > 0.0 else 3
+			else:
+				dir = 2 if d.y > 0.0 else 0
+			_do(MOVE_ACTIONS[dir])
 
 
 func _press(action: StringName) -> void:
@@ -649,22 +738,26 @@ func _refresh() -> void:
 	_moves_label.add_theme_color_override("font_color", Palette.TEXT if session.moves <= level.par else Palette.TEXT_DIM)
 	_win_panel.visible = won
 	if won:
+		var keys: String = tr("ENTER  next level      R  try again      ESC  levels")
 		if _hinted:
 			_win_title.text = tr("SOLVED")
-			_win_detail.text = tr("Solved with a hint. Solve it without one for the gold mark.\nENTER  next level      R  try again      ESC  levels")
+			_win_detail.text = tr("Solved with a hint. Solve it without one for the gold mark.")
 		elif session.moves <= level.par:
 			_win_title.text = tr("PERFECT")
-			_win_detail.text = tr("Solved in %d moves, the best possible.\nENTER  next level      Z  undo      ESC  levels") % session.moves
+			_win_detail.text = tr("Solved in %d moves, the best possible.") % session.moves
+			keys = tr("ENTER  next level      Z  undo      ESC  levels")
 		else:
 			_win_title.text = tr("SOLVED")
-			_win_detail.text = tr("%d moves. It can be done in %d.\nENTER  next level      R  try again      ESC  levels") % [session.moves, level.par]
+			_win_detail.text = tr("%d moves. It can be done in %d.") % [session.moves, level.par]
+		if not _touch:
+			_win_detail.text += "\n" + keys
 		_layout_win_panel()
 
 
 func _layout_win_panel() -> void:
 	var view: Vector2 = get_viewport_rect().size
 	_win_panel.reset_size()
-	_win_panel.position = Vector2((view.x - _win_panel.size.x) * 0.5, view.y - HUD_BOTTOM - _win_panel.size.y - 4.0).floor()
+	_win_panel.position = Vector2((view.x - _win_panel.size.x) * 0.5, view.y - _hud_bottom() - _win_panel.size.y - 4.0).floor()
 
 
 func _on_won() -> void:
