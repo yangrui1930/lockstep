@@ -24,9 +24,10 @@
 
 - **macOS**：`tools/export.sh` 生成 `build/macos/TandemSteps.zip`，解压后打开 `Tandem Steps.app`。本机构建的可以直接打开；包是临时签名（ad-hoc）、没有公证，从网上下载的副本会被 Gatekeeper 拦下，需要右键 → 打开。
 - **Windows**：同一条命令生成 `build/windows/TandemSteps-windows.zip`，里面是一个单文件 `TandemSteps.exe`（64 位，游戏数据已内嵌）和字体许可证，解压后双击即可。没有代码签名，第一次运行 Windows SmartScreen 会提示"Windows 已保护你的电脑"，点"更多信息 → 仍要运行"。
+- **Linux**：同一条命令生成 `build/linux/TandemSteps-linux.tar.gz`（x86_64，游戏数据已内嵌）。`tar -xzf TandemSteps-linux.tar.gz` 解压后运行 `TandemSteps/TandemSteps.x86_64`。需要较新的 64 位发行版和支持 OpenGL 3.3 的显卡驱动。
 - **网页**：`python3 -m http.server 8060 --directory build/web`，浏览器打开 http://localhost:8060 （单线程版本，不需要特殊的 HTTP 头）。
 - **从源码**：安装 Godot 4.7，然后 `tools/run.sh`
-- 构建自检：`tools/export.sh` 会让打好的 macOS 包无窗口跑一遍第一个世界；Windows 的 exe 在 Mac 上跑不了，改为把它内嵌的数据包载入本机引擎，用同样的方式跑一遍第一个世界；网页版打开 `index.html?verify-world=1`，结果在浏览器控制台。
+- 构建自检：`tools/export.sh` 会让打好的 macOS 包无窗口跑一遍第一个世界；Windows 和 Linux 的程序在 Mac 上跑不了，改为把它们内嵌的数据包载入本机引擎，用同样的方式跑一遍第一个世界；网页版打开 `index.html?verify-world=1`，结果在浏览器控制台。
 
 ## 开发
 

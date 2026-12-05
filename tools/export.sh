@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Export the macOS, Windows and Web builds into build/, then check the macOS build:
+# Export the macOS, Windows, Linux and Web builds into build/, then check the macOS build:
 # unzip it, run the exported app headless with --verify-world=1 (plays every
 # world-1 level with the solver's solution through the real game scene).
 #   tools/export.sh  -> build/macos/TandemSteps.zip, build/windows/TandemSteps-windows.zip,
+#                       build/linux/TandemSteps-linux.tar.gz,
 #                       build/web/index.html
-# The Windows exe can't run here; its embedded pack is checked by loading it
+# The Windows and Linux binaries can't run here; each embedded pack is checked by loading it
 # into the local engine (--main-pack) and clearing world 1 the same way.
 # Needs the Godot export templates for this engine version, in
 #   ~/Library/Application Support/Godot/export_templates/<version>/
@@ -23,15 +24,17 @@ fi
 cd "$PROJECT_ROOT"
 # build/ lives inside the project: without .gdignore Godot would import the
 # exported PNGs and pack them into the next export.
-mkdir -p build/macos build/web build/windows
+mkdir -p build/macos build/web build/windows build/linux
 touch build/.gdignore
-rm -rf build/macos/* build/web/* build/windows/*
+rm -rf build/macos/* build/web/* build/windows/* build/linux/*
 "$GODOT" --headless --path . --import >/dev/null 2>&1 || true
 
 echo "== export macOS"
 "$GODOT" --headless --path . --export-release "macOS" build/macos/TandemSteps.zip
 echo "== export Windows"
 "$GODOT" --headless --path . --export-release "Windows" build/windows/TandemSteps.exe
+echo "== export Linux"
+"$GODOT" --headless --path . --export-release "Linux" build/linux/TandemSteps.x86_64
 echo "== export Web"
 "$GODOT" --headless --path . --export-release "Web" build/web/index.html
 
@@ -45,11 +48,23 @@ out="$("$bin" --headless -- --verify-world=1 2>&1)" || { echo "$out"; echo "expo
 echo "$out" | grep VERIFY
 echo "$out" | grep -q "VERIFY RESULT world 1: 8/8 PASS" || { echo "export.sh: unexpected verify output" >&2; exit 1; }
 
-echo "== verify Windows pack: clear world 1 (pack only; the exe itself needs Windows)"
-out="$("$GODOT" --headless --main-pack build/windows/TandemSteps.exe -- --verify-world=1 2>&1)" || { echo "$out"; echo "export.sh: Windows pack failed to clear world 1" >&2; exit 1; }
-echo "$out" | grep -q "VERIFY RESULT world 1: 8/8 PASS" || { echo "$out"; echo "export.sh: Windows pack: unexpected verify output" >&2; exit 1; }
-echo "VERIFY Windows pack world 1: 8/8 PASS"
+# Load the pack embedded in a foreign binary into the local engine.
+verify_pack() {
+  local name="$1" file="$2" out
+  echo "== verify $name pack: clear world 1 (pack only; the binary itself needs $name)"
+  out="$("$GODOT" --headless --main-pack "$file" -- --verify-world=1 2>&1)" || { echo "$out"; echo "export.sh: $name pack failed to clear world 1" >&2; exit 1; }
+  echo "$out" | grep -q "VERIFY RESULT world 1: 8/8 PASS" || { echo "$out"; echo "export.sh: $name pack: unexpected verify output" >&2; exit 1; }
+  echo "VERIFY $name pack world 1: 8/8 PASS"
+}
+verify_pack Windows build/windows/TandemSteps.exe
+verify_pack Linux build/linux/TandemSteps.x86_64
 cp assets/fonts/OFL.txt build/windows/OFL-NotoSansSC.txt
 (cd build/windows && rm -f TandemSteps-windows.zip && zip -q -9 TandemSteps-windows.zip TandemSteps.exe OFL-NotoSansSC.txt)
+# tar keeps the executable bit; a folder inside so it doesn't spill into ~/Downloads.
+mkdir -p build/linux/TandemSteps
+mv build/linux/TandemSteps.x86_64 build/linux/TandemSteps/
+chmod +x build/linux/TandemSteps/TandemSteps.x86_64
+cp assets/fonts/OFL.txt build/linux/TandemSteps/OFL-NotoSansSC.txt
+COPYFILE_DISABLE=1 tar --uid 0 --gid 0 --uname root --gname root -czf build/linux/TandemSteps-linux.tar.gz -C build/linux TandemSteps
 
-ls -lh build/macos/TandemSteps.zip build/windows/TandemSteps-windows.zip build/web/
+ls -lh build/macos/TandemSteps.zip build/windows/TandemSteps-windows.zip build/linux/TandemSteps-linux.tar.gz build/web/

@@ -22,6 +22,13 @@ Agent 自己写卡、自己验收（见 AGENTS.md"工作方式"）。新卡加�
 
 ## 已完成
 
+### T-013 Linux 包
+- 目标：从这台 Mac 导出 Linux 包
+- 验收：`tools/export.sh` 一并导出 `build/linux/TandemSteps-linux.tar.gz` ✅（28 MB，x86_64 ELF，内嵌数据包，tar 保留可执行权限，文件属主写成 root 而不是本机用户名）；内嵌数据包载入本机引擎能通关第一世界 8/8 ✅
+- 没验证：没在真正的 Linux 上运行过（本机没有 Linux）
+- 不做：ARM64、Flatpak/AppImage 打包
+- 状态：done（2026-12-05）
+
 ### T-012 Windows 包
 - 目标：从这台 Mac 导出能在 Windows 上运行的包
 - 验收：`tools/export.sh` 一并导出 `build/windows/TandemSteps-windows.zip` ✅（单文件 exe，x86_64，内嵌数据包，37 MB）；exe 是有效的 PE32+ 64 位图形程序，版本信息为 Tandem Steps 1.0.0.0 ✅；内嵌数据包载入本机引擎能通关第一世界 8/8 ✅，换到别的目录运行也通过，给一个不存在的包则不会运行游戏 ✅
