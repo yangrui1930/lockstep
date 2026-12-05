@@ -2,7 +2,19 @@
 
 | 日期 | 版本（提交） | 平台 | 位置 | 说明 |
 |---|---|---|---|---|
+| 2026-12-05 | caa913d | 网页 + 下载 | 网页 https://xwting.cn/tandem-steps/play/ ；下载 https://xwting.cn/tandem-steps/#download | 网页版加触屏操作；新增 Windows、macOS、Linux、Android 下载（校验值见下表）。手机浏览器和各平台真机都还没实测 |
 | 2026-12-05 | bc80abd | 网页 | https://xwting.cn/tandem-steps/play/ （介绍页 https://xwting.cn/tandem-steps/） | 第一次对外发布。中英双语，带 Noto Sans SC 子集。 |
+
+## caa913d 下载包
+
+| 平台 | 地址 | 大小（字节） | sha256 |
+|---|---|---|---|
+| Windows | https://xwting.cn/tandem-steps/download/TandemSteps-windows.zip | 38,442,660 | ad4cdb94793d98bd41de49d1373fd0249743d149c024fbb78bfcafa4adbd64dc |
+| macOS | https://xwting.cn/tandem-steps/download/TandemSteps-macos.zip | 61,337,636 | 261ce0fcd7a63cb8fd0f28dc86bf6d903d9f5223e13afeaeb7ad963c163549c2 |
+| Linux | https://xwting.cn/tandem-steps/download/TandemSteps-linux.tar.gz | 28,992,964 | 724853dae90ffb3f35a33974b734ddf48f34f3a8dcfcfdacfe0b3a265b5e809a |
+| Android | https://xwting.cn/tandem-steps/download/TandemSteps-android.apk | 27,153,244 | 4dcc232de51cc0e3def794de6ce73c3f0056ec3ff901e6f4c88c8f9c953daad3 |
+
+上线后核对过：四个地址都返回 200，文件类型和大小都对；APK 整个下载下来，校验值一致；网页版的 index.pck 和本地构建逐字节相同。网站上的 macOS 和 Android 文件改了名（加了平台后缀）。
 
 ## 网页版托管
 
@@ -13,6 +25,6 @@
 ## 更新流程
 
 1. 在本仓库改完后跑 `tools/check.sh`，再跑 `tools/export.sh`，重新生成 `build/web`。
-2. 提交并推送，把新的提交号发给"主站页面和域名部署"会话。
+2. 提交并推送，把新的提交号和各下载包的 sha256 发给"主站页面和域名部署"会话（它上传的是自己存的快照，之后再导出不会改动线上的文件）。
 3. 那边在 WebStation 里运行 `scripts/deploy-play.sh tandem-steps ../lockstep/build/web --apply`，只更新服务器上的 `/tandem-steps/play/`。
 4. 在本表追加一行。
