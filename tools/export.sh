@@ -113,7 +113,12 @@ if [[ -f build/android/TandemSteps.apk ]]; then
     export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home}"
   fi
   apksigner="$(ls -d "$sdk"/build-tools/*/ | sort -V | tail -1)apksigner"
-  "$apksigner" verify build/android/TandemSteps.apk || { echo "export.sh: APK signature does not verify" >&2; exit 1; }
+  certs="$("$apksigner" verify --print-certs build/android/TandemSteps.apk)" || { echo "export.sh: APK signature does not verify" >&2; exit 1; }
+  echo "$certs" | grep 'certificate SHA-256'
+  # Updates only install over the same key; the release workflow pins its certificate.
+  if [[ -n "${TANDEMSTEPS_ANDROID_CERT_SHA256:-}" ]] && ! grep -q "SHA-256 digest: $TANDEMSTEPS_ANDROID_CERT_SHA256" <<<"$certs"; then
+    echo "export.sh: APK is not signed with the expected release key ($TANDEMSTEPS_ANDROID_CERT_SHA256)" >&2; exit 1
+  fi
   listing="$(unzip -l build/android/TandemSteps.apk)"
   for f in assets/data/levels/world5.txt assets/data/i18n/zh.txt assets/assets/fonts/NotoSansSC-Medium-subset.otf.import lib/arm64-v8a/; do
     echo "$listing" | grep -q "$f" || { echo "export.sh: APK lacks $f" >&2; exit 1; }
