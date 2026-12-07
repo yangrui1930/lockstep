@@ -8,6 +8,8 @@
 
 **在线试玩**：https://xwting.cn/tandem-steps/play/ （需要键盘；发布记录见 [docs/release/releases.md](docs/release/releases.md)）
 
+**下载**：[GitHub Releases](https://github.com/yangrui1930/lockstep/releases)（Windows、macOS、Linux、Android、网页版）；国内访问 https://xwting.cn/tandem-steps/ 可能更快。
+
 ## 怎么玩
 
 - 方向键或 WASD：两个棋子一起走
@@ -57,6 +59,7 @@
 - 开发日志：[docs/devlog/](docs/devlog/)
 - Agent 需要人或卡住的地方：[docs/process/autonomy-log.md](docs/process/autonomy-log.md)
 - 素材来源：[assets/CREDITS.md](assets/CREDITS.md)
+- 版本变更：[CHANGELOG.md](CHANGELOG.md)；GitHub 上的自动检查和发布：[docs/release/github.md](docs/release/github.md)
 
 ## 许可
 

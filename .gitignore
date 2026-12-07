@@ -12,3 +12,8 @@
 # OS / editor
 .DS_Store
 *.swp
+
+# Signing keys and their passwords never go in the repo
+*.jks
+*.keystore
+*.env

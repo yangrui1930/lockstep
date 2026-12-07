@@ -1,11 +1,13 @@
 # 发布记录
 
+2026-12-07 改写过一次历史（提交邮箱换成 GitHub 的 noreply 地址），所有提交号都变了。本页和开发日志里的提交号已换成新的：旧 caa913d = 新 60cc468（tag `v1.0.0`），旧 bc80abd = 新 4502d12。对照表见[决策 0010](../decisions/0010-open-source-on-github.md)。
+
 | 日期 | 版本（提交） | 平台 | 位置 | 说明 |
 |---|---|---|---|---|
-| 2026-12-05 | caa913d | 网页 + 下载 | 网页 https://xwting.cn/tandem-steps/play/ ；下载 https://xwting.cn/tandem-steps/#download | 网页版加触屏操作；新增 Windows、macOS、Linux、Android 下载（校验值见下表）。手机浏览器和各平台真机都还没实测 |
-| 2026-12-05 | bc80abd | 网页 | https://xwting.cn/tandem-steps/play/ （介绍页 https://xwting.cn/tandem-steps/） | 第一次对外发布。中英双语，带 Noto Sans SC 子集。 |
+| 2026-12-05 | 60cc468 | 网页 + 下载 | 网页 https://xwting.cn/tandem-steps/play/ ；下载 https://xwting.cn/tandem-steps/#download | 网页版加触屏操作；新增 Windows、macOS、Linux、Android 下载（校验值见下表）。手机浏览器和各平台真机都还没实测 |
+| 2026-12-05 | 4502d12 | 网页 | https://xwting.cn/tandem-steps/play/ （介绍页 https://xwting.cn/tandem-steps/） | 第一次对外发布。中英双语，带 Noto Sans SC 子集。 |
 
-## caa913d 下载包
+## 60cc468 下载包
 
 | 平台 | 地址 | 大小（字节） | sha256 |
 |---|---|---|---|
@@ -23,6 +25,8 @@
 - 风险：xwting.cn 用的是个人 ICP 备案，网络游戏属于需要前置审批的内容，也可能涉及版号。主站会话评估后推荐 itch.io，用户知情后仍选择放在自己的网站上，接受合规和带宽风险。
 
 ## 更新流程
+
+从 v1.0.0 起，下载包由 GitHub Actions 构建并发布到 GitHub Release（见 [github.md](github.md)）；xwting.cn 的部署仍由 WebStation 会话负责，下面是本机构建时的流程。
 
 1. 在本仓库改完后跑 `tools/check.sh`，再跑 `tools/export.sh`，重新生成 `build/web`。
 2. 提交并推送，把新的提交号和各下载包的 sha256 发给"主站页面和域名部署"会话（它上传的是自己存的快照，之后再导出不会改动线上的文件）。
