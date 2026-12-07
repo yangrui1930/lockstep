@@ -1,0 +1,102 @@
+name: Deploy web build to xwting.cn
+
+# Puts the web build of a published GitHub Release at https://xwting.cn/tandem-steps/play/.
+# Called by release.yml after it publishes a release; can also be run by hand for any tag.
+# Server side is owned by the WebStation repo: the deploy key may only rsync into the play
+# folder (forced rrsync), and Caddy serves the precompressed .br/.gz files.
+#   secret   XWTING_DEPLOY_KEY   ed25519 private key for ubuntu@111.229.127.104
+#   variable XWTING_KNOWN_HOSTS  the server's host key line
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to deploy, e.g. v1.0.0"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-xwting
+  cancel-in-progress: false
+
+env:
+  DEPLOY_HOST: ubuntu@111.229.127.104
+  SITE_URL: https://xwting.cn/tandem-steps/play
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.tag }} to xwting.cn
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: xwting.cn
+      url: https://xwting.cn/tandem-steps/play/
+    steps:
+      - name: Web build from the release, checked against SHA256SUMS.txt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p TandemSteps-web.zip -p SHA256SUMS.txt -D dl
+          (cd dl && grep ' TandemSteps-web.zip$' SHA256SUMS.txt | sha256sum -c -)
+          mkdir stage
+          unzip -q dl/TandemSteps-web.zip -d stage
+          test -f stage/index.html && test -f stage/index.pck && test -f stage/index.wasm
+
+      - name: Precompress for Caddy (brotli and gzip, originals kept)
+        run: |
+          sudo apt-get install -y -qq brotli >/dev/null
+          find stage -type f \( -name '*.html' -o -name '*.js' -o -name '*.wasm' -o -name '*.pck' -o -name '*.json' -o -name '*.svg' \) -print0 |
+            while IFS= read -r -d '' f; do
+              brotli -q 11 -k -f "$f"
+              gzip -9 -k -n -f "$f"
+            done
+          ls -l stage
+
+      - name: Upload with rsync
+        env:
+          DEPLOY_KEY: ${{ secrets.XWTING_DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ vars.XWTING_KNOWN_HOSTS }}
+        run: |
+          if [[ -z "$DEPLOY_KEY" || -z "$KNOWN_HOSTS" ]]; then
+            echo "::error::XWTING_DEPLOY_KEY secret or XWTING_KNOWN_HOSTS variable is missing"; exit 1
+          fi
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          key="$RUNNER_TEMP/deploy_key"
+          printf '%s\n' "$DEPLOY_KEY" > "$key" && chmod 600 "$key"
+          # The key is forced to `rrsync /var/www/xwting/tandem-steps/play`: the empty remote
+          # path is the play folder itself.
+          rsync -rlz --delete --checksum --itemize-changes \
+            -e "ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes" \
+            stage/ "$DEPLOY_HOST:"
+          rm -f "$key"
+
+      - name: Smoke check the live site
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          ok=0
+          for i in 1 2 3 4 5; do
+            headers="$(curl -fsSI -H 'Accept-Encoding: br' "$SITE_URL/index.wasm" || true)"
+            if grep -qiE '^HTTP/[0-9.]+ 200' <<<"$headers" && grep -qiE '^content-encoding: *br' <<<"$headers"; then ok=1; break; fi
+            sleep 5
+          done
+          echo "$headers"
+          [[ $ok == 1 ]] || { echo "::error::index.wasm is not served with 200 + content-encoding: br"; exit 1; }
+          live="$(curl -fsS "$SITE_URL/index.pck" | sha256sum | cut -d' ' -f1)"
+          staged="$(sha256sum stage/index.pck | cut -d' ' -f1)"
+          echo "index.pck live   $live"
+          echo "index.pck staged $staged"
+          [[ "$live" == "$staged" ]] || { echo "::error::live index.pck differs from the deployed build"; exit 1; }
+          curl -fsS -o /dev/null -w 'index.html %{http_code}\n' "$SITE_URL/"
+          echo "### Deployed $TAG to $SITE_URL/" >> "$GITHUB_STEP_SUMMARY"
+          echo "index.pck sha256 \`$live\`" >> "$GITHUB_STEP_SUMMARY"

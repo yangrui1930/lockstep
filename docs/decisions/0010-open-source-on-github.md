@@ -28,7 +28,9 @@
 - **引擎来源**：Godot 编辑器和导出模板从 godotengine/godot 官方 GitHub Release 下载，SHA-512 写死在 `tools/ci/install_godot.sh` 里；只解压用到的 7 个模板文件，整体缓存。
 - **Android 签名**：发布密钥和密码放在 Actions secrets（`ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`），由用户自己设置，仓库里永远没有密钥。tag 构建缺密钥直接失败，不会发出没有 Android 包的版本。
 - **v1.0.0**：tag 打在 `release/1.0` 分支上：它从 60cc468（线上版本）分出，只加了许可证、CHANGELOG 和构建脚本，游戏内容和线上版本完全相同。
-- **不做**：工作流不部署到 xwting.cn（由 WebStation 会话负责）；iOS 不进发布（等开发者账号，决策 0009）。
+- **部署网页版**（2026-12-07 补充，用户要求）：Release 发布后，`deploy-web.yml` 作为独立的任务把这个版本的 `TandemSteps-web.zip` 解压、预压缩（brotli + gzip，给 Caddy 的 `precompressed`），rsync 到 xwting.cn 的 `/tandem-steps/play/`，再在线上核对 index.wasm 返回 br 压缩、index.pck 和发布的一致。部署失败不影响 Release。也能手动运行，指定任意 tag。服务器那边由 WebStation 会话配置：部署密钥被强制成只能 rsync 进 play 目录。密钥在 secret `XWTING_DEPLOY_KEY`，主机指纹在变量 `XWTING_KNOWN_HOSTS`。
+- **下载包名固定**：xwting.cn 不再托管下载包，改链接到 `https://github.com/yangrui1930/lockstep/releases/latest/download/<文件名>`，所以每次发布的文件名都不能改：`TandemSteps-windows.zip`、`TandemSteps-macos.zip`、`TandemSteps-linux.tar.gz`、`TandemSteps-android.apk`、`TandemSteps-web.zip`、`SHA256SUMS.txt`。
+- **不做**：iOS 不进发布（等开发者账号，决策 0009）。
 
 ## 考虑过的方案
 

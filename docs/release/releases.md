@@ -27,7 +27,7 @@
 
 ## 更新流程
 
-从 v1.0.0 起，下载包由 GitHub Actions 构建并发布到 GitHub Release（见 [github.md](github.md)）；xwting.cn 的部署仍由 WebStation 会话负责，下面是本机构建时的流程。
+从 v1.0.0 起，下载包由 GitHub Actions 构建并发布到 GitHub Release，网页版随后由 `deploy-web.yml` 自动部署到 xwting.cn（见 [github.md](github.md)）；xwting.cn 的下载按钮直接链接 GitHub Release。下面是以前本机构建、手工部署的流程，留作备用。
 
 1. 在本仓库改完后跑 `tools/check.sh`，再跑 `tools/export.sh`，重新生成 `build/web`。
 2. 提交并推送，把新的提交号和各下载包的 sha256 发给"主站页面和域名部署"会话（它上传的是自己存的快照，之后再导出不会改动线上的文件）。

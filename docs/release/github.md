@@ -12,7 +12,10 @@
 2. 提交、推送，等 CI 变绿。
 3. `git tag -a vx.y.z -m "Tandem Steps x.y.z"`，`git push origin vx.y.z`。
 4. Release 工作流：Ubuntu 上 `tools/export.sh` 导出全部平台并自检 → macOS 机器运行 macOS 包通关第一世界 → 建 GitHub Release，附五个包、`SHA256SUMS.txt` 和 CHANGELOG 里这一版的说明。
-5. 需要更新 xwting.cn 时，把 tag、提交号和 `SHA256SUMS.txt` 交给 WebStation 会话（见 [releases.md](releases.md)），并在 releases.md 追加一行。
+5. Release 发布后，`deploy-web.yml` 自动把网页版部署到 https://xwting.cn/tandem-steps/play/ 并在线上核对。失败不影响 Release，修好后可在 Actions 页面手动运行 "Deploy web build to xwting.cn"，填 tag 重新部署。
+6. 在 [releases.md](releases.md) 追加一行。
+
+**文件名不能改**：xwting.cn 的下载按钮链接到 `releases/latest/download/<文件名>`，改了名链接就断。
 
 只想试构建、不发布：在 Actions 页面手动运行 Release 工作流（workflow_dispatch），包保存在这次运行的 artifact 里。
 
@@ -29,6 +32,12 @@ gh secret set ANDROID_KEYSTORE_PASSWORD -R yangrui1930/lockstep
 ```
 
 第二条会提示输入密码，填 `~/.android/tandemsteps-release.env` 里 `GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD` 的值。密钥别名 `tandemsteps` 写在工作流里。必须用和 xwting.cn 上已发布 APK 相同的密钥，否则玩家无法覆盖安装。
+
+## 部署到 xwting.cn 的凭据
+
+- secret `XWTING_DEPLOY_KEY`：ed25519 私钥，服务器上被强制为 `rrsync /var/www/xwting/tandem-steps/play`，只能写 play 目录。
+- 变量 `XWTING_KNOWN_HOSTS`：服务器的主机公钥行。
+- 两者都由用户和 WebStation 会话维护，服务器端配置在 WebStation 仓库。
 
 ## 升级 Godot
 

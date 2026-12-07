@@ -177,3 +177,12 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" dist/* \
             --verify-tag --title "Tandem Steps $GITHUB_REF_NAME" --notes-file notes.md
+
+  deploy-web:
+    name: Deploy web build to xwting.cn
+    # Separate from `release`, so a deploy failure never blocks the GitHub Release.
+    needs: release
+    uses: ./.github/workflows/deploy-web.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit
