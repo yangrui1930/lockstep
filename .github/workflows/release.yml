@@ -1,0 +1,175 @@
+name: Release
+
+# A v* tag builds every platform, checks the builds, and publishes a GitHub Release with
+# SHA-256 sums. Running it by hand (workflow_dispatch) builds and checks without releasing;
+# the packages are kept as a workflow artifact.
+# Android signing needs two Actions secrets (see docs/release/github.md):
+#   ANDROID_KEYSTORE_BASE64    base64 of the release keystore (.jks)
+#   ANDROID_KEYSTORE_PASSWORD  its password (store and key use the same one)
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Export all platforms
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Cache Godot and export templates
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-export-${{ runner.os }}-${{ hashFiles('tools/ci/install_godot.sh') }}
+
+      - name: Install Godot and export templates
+        run: tools/ci/install_godot.sh --templates
+
+      - name: Android SDK, JDK and signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          # The runner image ships the Android SDK and JDK 17; point Godot's editor settings at them.
+          mkdir -p ~/.config/godot
+          debug_ks="$RUNNER_TEMP/debug.keystore"
+          "$JAVA_HOME_17_X64/bin/keytool" -genkeypair -keystore "$debug_ks" -storepass android \
+            -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
+          cat > ~/.config/godot/editor_settings-4.7.tres <<TRES
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME_17_X64"
+          export/android/debug_keystore = "$debug_ks"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          TRES
+          sed -i 's/^ *//' ~/.config/godot/editor_settings-4.7.tres
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          if [[ -n "$KEYSTORE_BASE64" && -n "$KEYSTORE_PASSWORD" ]]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            {
+              echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$RUNNER_TEMP/release.jks"
+              echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=tandemsteps"
+              echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$KEYSTORE_PASSWORD"
+            } >> "$GITHUB_ENV"
+          elif [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD secrets are missing; a release needs the Android build."
+            exit 1
+          else
+            echo "::warning::No Android signing secrets: the APK is skipped in this test build."
+          fi
+
+      - name: Export and self-check (tools/export.sh)
+        run: tools/export.sh
+
+      - name: Package with SHA-256 sums
+        run: |
+          rm -f "$RUNNER_TEMP/release.jks"
+          mkdir -p dist
+          cp build/windows/TandemSteps-windows.zip dist/
+          cp build/macos/TandemSteps.zip dist/TandemSteps-macos.zip
+          cp build/linux/TandemSteps-linux.tar.gz dist/
+          if [[ -f build/android/TandemSteps.apk ]]; then cp build/android/TandemSteps.apk dist/TandemSteps-android.apk; fi
+          cp assets/fonts/OFL.txt build/web/OFL-NotoSansSC.txt
+          (cd build/web && zip -q -9 -r ../../dist/TandemSteps-web.zip .)
+          (cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tandem-steps-${{ github.ref_name }}
+          path: dist/
+          if-no-files-found: error
+
+  verify-macos:
+    name: Run the macOS build on macOS
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: tandem-steps-${{ github.ref_name }}
+          path: dist
+
+      - name: Checksums, signature, clear world 1
+        run: |
+          cd dist
+          shasum -a 256 -c SHA256SUMS.txt
+          unzip -q TandemSteps-macos.zip -d app
+          app="$(find app -maxdepth 2 -name '*.app' | head -1)"
+          codesign --verify --deep --strict "$app"
+          codesign -dv "$app" 2>&1 | tee sig.txt
+          grep -q 'Signature=adhoc' sig.txt
+          bin="$(find "$app/Contents/MacOS" -type f | head -1)"
+          lipo -archs "$bin"
+          out="$("$bin" --headless -- --verify-world=1 2>&1)" || { echo "$out"; exit 1; }
+          echo "$out" | grep VERIFY
+          echo "$out" | grep -q "VERIFY RESULT world 1: 8/8 PASS"
+
+  release:
+    name: Publish GitHub Release
+    if: github.ref_type == 'tag'
+    needs: [build, verify-macos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: tandem-steps-${{ github.ref_name }}
+          path: dist
+
+      - name: Release notes from CHANGELOG.md
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '
+            /^## \[/ { if (found) exit; if (index($0, "[" v "]")) { found=1; next } }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          if [[ ! -s notes.md ]]; then echo "::error::CHANGELOG.md has no section for $version"; exit 1; fi
+          {
+            echo
+            echo "### Downloads"
+            echo
+            echo "| File | Platform |"
+            echo "|---|---|"
+            echo "| TandemSteps-windows.zip | Windows 64-bit (unsigned: SmartScreen → More info → Run anyway) |"
+            echo "| TandemSteps-macos.zip | macOS universal, ad-hoc signed, not notarized (right-click → Open) |"
+            echo "| TandemSteps-linux.tar.gz | Linux x86_64, OpenGL 3.3 |"
+            echo "| TandemSteps-android.apk | Android arm64, landscape |"
+            echo "| TandemSteps-web.zip | Web build; serve the folder over HTTP |"
+            echo
+            echo "Play in the browser: https://xwting.cn/tandem-steps/play/ . Players in mainland China may find the downloads at https://xwting.cn/tandem-steps/ faster; that site is updated separately and can lag behind this release."
+            echo
+            echo "### SHA-256"
+            echo
+            echo '```'
+            cat dist/SHA256SUMS.txt
+            echo '```'
+          } >> notes.md
+          cat notes.md
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --verify-tag --title "Tandem Steps $GITHUB_REF_NAME" --notes-file notes.md

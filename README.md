@@ -56,3 +56,10 @@
 - 开发日志：[docs/devlog/](docs/devlog/)
 - Agent 需要人或卡住的地方：[docs/process/autonomy-log.md](docs/process/autonomy-log.md)
 - 素材来源：[assets/CREDITS.md](assets/CREDITS.md)
+- 版本变更：[CHANGELOG.md](CHANGELOG.md)；GitHub 上的自动检查和发布：[docs/release/github.md](docs/release/github.md)
+
+## 许可
+
+代码和由代码生成的素材（画面、音效、音乐、关卡）以 [MIT 许可](LICENSE) 发布，与 Godot 引擎相同。
+
+例外：中文字体子集 `assets/fonts/NotoSansSC-Medium-subset.otf` 是 Noto Sans SC 的子集，沿用 SIL Open Font License 1.1，全文见 [assets/fonts/OFL.txt](assets/fonts/OFL.txt)。打包出的游戏同时附带这份许可证。
