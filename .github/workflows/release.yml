@@ -76,6 +76,10 @@ jobs:
           fi
 
       - name: Export and self-check (tools/export.sh)
+        env:
+          # Certificate of the release key behind the APK on xwting.cn; a different key would
+          # stop players from updating.
+          TANDEMSTEPS_ANDROID_CERT_SHA256: bdace83e06a2cfa82822f4a37431e75b2fb113345a71d5d52778f2ab7228cb6a
         run: tools/export.sh
 
       - name: Package with SHA-256 sums
