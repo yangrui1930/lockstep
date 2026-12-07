@@ -4,6 +4,7 @@
 
 | 日期 | 版本（提交） | 平台 | 位置 | 说明 |
 |---|---|---|---|---|
+| 2026-12-07 | v1.0.0（633df12，游戏内容 = 60cc468） | 下载 | https://github.com/yangrui1930/lockstep/releases/tag/v1.0.0 | 第一个 GitHub Release，由 Actions 构建：网页、Windows、macOS、Linux、Android 五个包 + SHA256SUMS.txt。和 xwting.cn 上的线上版本游戏内容相同，APK 用同一把发布密钥（证书 SHA-256 bdace83e…cb6a）。包是重新构建的，校验值和下表不同 |
 | 2026-12-05 | 60cc468 | 网页 + 下载 | 网页 https://xwting.cn/tandem-steps/play/ ；下载 https://xwting.cn/tandem-steps/#download | 网页版加触屏操作；新增 Windows、macOS、Linux、Android 下载（校验值见下表）。手机浏览器和各平台真机都还没实测 |
 | 2026-12-05 | 4502d12 | 网页 | https://xwting.cn/tandem-steps/play/ （介绍页 https://xwting.cn/tandem-steps/） | 第一次对外发布。中英双语，带 Noto Sans SC 子集。 |
 

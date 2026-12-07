@@ -22,6 +22,13 @@ Agent 自己写卡、自己验收（见 AGENTS.md"工作方式"）。新卡加�
 
 ## 已完成
 
+### T-016 开源到 GitHub，Actions 构建和发布
+- 目标：仓库公开、加许可证；提交里不再出现公司邮箱；推送跑检查，打 tag 自动发布全部平台
+- 验收：MIT 许可证 ✅；`git filter-repo` 改写后全部提交只用 noreply 邮箱，强推 ✅；全历史扫描没有密钥 ✅；CI 在 Ubuntu 上跑 `tools/check.sh` 通过 ✅；v1.0.0 Release 有五个包和 SHA256SUMS.txt，macOS 包在 macOS 机器上通关第一世界、临时签名，APK 证书和线上版本一致 ✅；仓库公开、开了 Issues、加了标签、CHANGELOG ✅
+- 没验证：Windows、Linux 包在真机上启动（和以前一样）
+- 不做：部署到 xwting.cn（WebStation 会话负责）；iOS 进发布
+- 状态：done（2026-12-07；决策 0010）
+
 ### T-015 iOS 包（先在模拟器上验证）
 - 目标：导出 iOS 的 Xcode 工程，在模拟器上装好、实际操作；为之后发 TestFlight 做好准备
 - 验收：`tools/ios_sim.sh --install` 编译、安装，在模拟器里自检第一世界 8/8 ✅；iPhone 17 模拟器上滑动玩通 1-1（完美）、下一关、暂停、进度保存都正常，中文显示正常 ✅；图标 1024 不透明 ✅；按钮栏避开底部主屏幕指示条 ✅；`tools/check.sh` 全部通过 ✅
